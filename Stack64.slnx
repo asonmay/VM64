@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Stack64.Assembler/Stack64.Assembler.csproj" />
+    <Project Path="src/Stack64.Cli/Stack64.Cli.csproj" />
+    <Project Path="src/Stack64.Core/Stack64.Core.csproj" />
+    <Project Path="src/Stack64.VM/Stack64.VM.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Stack64.Tests/Stack64.Tests.csproj" />
+  </Folder>
+</Solution>
