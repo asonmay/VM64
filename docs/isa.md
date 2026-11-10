@@ -18,8 +18,9 @@ Stack64 is a 64-bit, register-based virtual machine with a load/store architectu
 | Branching model | Compare-and-branch (no flags register) | Decided |
 | Call model | Link register | Decided |
 | Immediates | Sign-extended to 64 bits | Decided |
-| Byte order | Little-endian | Proposed |
-| Memory model | Flat, byte-addressed | Proposed |
+| Byte order | Little-endian | Decided |
+| Memory model | Flat, byte-addressed, 1 MiB default, null page | Decided |
+| Data alignment | Required (misaligned access traps) | Decided |
 
 ---
 
@@ -63,7 +64,7 @@ Format-specific notes:
 - **`movz` / `movk`:** the `rs` field holds the shift amount (0–3 → shift by 0, 16, 32, 48). Other values are illegal.
 - **`jr` / `callr`:** R-type, using only the `rs` field.
 - **`sys`:** I-type, using only `imm` (the service number).
-- Unused fields should be 0 (the assembler always writes 0).
+- Unused fields must be 0. The assembler always writes 0, and the VM traps with an illegal instruction if an unused field is nonzero (this catches encoding bugs).
 
 ### Immediates (Decided)
 
@@ -71,9 +72,16 @@ All 16-bit immediates are **sign-extended** to 64 bits, including the logical on
 
 Exceptions: shift-immediate amounts use only the low 6 bits (0–63), and `movz`/`movk`/`sys` treat `imm` as an unsigned 16-bit value.
 
-### Branch and jump offsets (Proposed)
+### Branch and jump offsets (Decided)
 
-Branch and jump offsets are signed and measured in **instructions** (multiplied by 4 to get bytes), relative to the branch's own address (Open: own address or PC + 4).
+Branch and jump offsets are signed and measured in **instructions** (multiplied by 4 to get bytes), relative to the **branch's own address**:
+
+```
+target = addressOfBranch + offset * 4
+offset = (target - addressOfBranch) / 4     // computed by the assembler
+```
+
+An offset of 0 jumps to the branch itself, and −1 jumps to the previous instruction. (VM note: compute the target from the instruction's own address, not from an already-advanced PC.)
 - B-type range: ±32K instructions (±128 KB)
 - J-type range: ±8M instructions (±32 MB)
 
@@ -122,7 +130,7 @@ Any reserved or unassigned opcode causes an **illegal instruction trap** (see §
 | `0x1D` | `rem rd, rs, rt` | `rd = rs % rt`, signed. Traps if `rt == 0`. |
 | `0x1E` | `remu rd, rs, rt` | `rd = rs % rt`, unsigned. Traps if `rt == 0`. |
 
-Arithmetic wraps on overflow (no trap). Open: the result of `div`/`rem` for `long.MinValue / -1`.
+Arithmetic wraps on overflow (no trap). The one overflowing division, `long.MinValue / -1`, also wraps: `div` returns `long.MinValue` and `rem` returns `0`. (VM note: C# throws `OverflowException` for this case, so the VM must check for it explicitly.)
 
 ### 0x2_ ALU, register–immediate (I-type)
 
@@ -167,7 +175,10 @@ How the opcode bits line up:
 - Stores: bits 0–1 = size.
 - So `sizeInBytes = 1 << ((op >> 1) & 3)` for loads and `1 << (op & 3)` for stores.
 
-`0x37` and `0x3C`–`0x3F` are reserved. Accessing an address outside memory traps (see §6).
+`0x37` and `0x3C`–`0x3F` are reserved. A load or store traps (see §6) if:
+- the address is in the null page (`0x0000`–`0x0FFF`),
+- any byte of the access is outside memory, or
+- the address isn't a multiple of the access size (e.g. `ld64` at `0x1003`).
 
 ### 0x4_ Branches (B-type)
 
@@ -227,16 +238,20 @@ A **trap** stops the VM with an error: the cause and the PC of the faulting inst
 
 | Cause | When |
 | --- | --- |
-| Illegal instruction | Reserved/unassigned opcode, or an illegal field value (e.g. `movz` shift > 3) |
+| Illegal instruction | Reserved/unassigned opcode, an illegal field value (e.g. `movz` shift > 3), or a nonzero unused field |
 | Divide by zero | `div`, `divu`, `rem`, `remu` with `rt == 0` |
-| Memory out of bounds | Load or store outside memory (Proposed) |
-| Misaligned jump | `jr`/`callr` to an address that isn't a multiple of 4 (Proposed) |
+| Null access | Load or store in the null page (`0x0000`–`0x0FFF`) |
+| Memory out of bounds | Load, store, or instruction fetch outside memory |
+| Null fetch | Instruction fetch from the null page (e.g. `ret` from the top level, where `lr` = 0) |
+| Misaligned access | Load/store address not a multiple of its size |
+| Misaligned jump | `jr`/`callr` to an address that isn't a multiple of 4 |
+| Unknown system call | `sys` with an unassigned service number |
 
 ---
 
-## 7. System Calls (Proposed)
+## 7. System Calls (Decided)
 
-`sys imm` asks the VM (and later, the OS) to do something a program can't do on its own, such as I/O or exiting. `imm` selects the service. Arguments and results are passed in registers.
+`sys imm` asks the VM (and later, the OS) to do something a program can't do on its own, such as I/O or exiting. `imm` selects the service. Arguments and results follow the [calling convention](calling-convention.md): arguments in `r1`–`r6`, result in `r1`.
 
 | `imm` | Service | Arguments | Result |
 | --- | --- | --- | --- |
@@ -244,18 +259,58 @@ A **trap** stops the VM with an error: the cause and the PC of the faulting inst
 | 1 | print char | `r1` = character (low 8 bits) | — |
 | 2 | print integer | `r1` = signed 64-bit value | — |
 | 3 | read char | — | `r1` = character, or −1 at end of input |
+| 4 | print string | `r1` = address, `r2` = length in bytes | — |
 
-Open: the exact service list and argument registers (should match the calling convention).
+- An unassigned service number traps (see §6).
+- `halt` and `sys 0` both stop the VM. `exit` also reports an exit code.
+
+### Future: display / graphics
+
+More system calls will be added for **display/screen capabilities** (e.g. drawing pixels, a framebuffer, clearing or refreshing the screen), likely for the web UI. Service numbers and design are TBD. Leave room in the numbering (e.g. reserve a range such as 16–31 for display).
 
 ---
 
-## 8. Memory (Proposed)
+## 8. Memory (Decided)
 
 - **Load/store architecture:** only load and store instructions access memory.
-- **Address space:** flat and byte-addressed, with the size set when the VM starts (e.g. 1 MB).
-- **Byte order:** little-endian.
-- **Data alignment:** Open (allow unaligned, or trap).
-- **Stack:** grows downward from the top of memory (Open).
+- **Address space:** flat and byte-addressed. Size is set when the VM starts: **1 MiB by default**, configurable, and must be a multiple of 4 KB.
+- **Byte order:** little-endian. The lowest byte is stored at the lowest address, for both data and instruction words.
+- **Data alignment:** required. An N-byte access must be at an address divisible by N, or it traps. (This can be relaxed later without breaking programs. Tightening it later couldn't be done safely.)
+
+### Layout
+
+```
+0x00000000 ┌───────────────────┐
+           │ null page (4 KB)  │ ← any load/store here traps
+0x00001000 ├───────────────────┤
+           │ program code+data │ ← loaded here, PC starts here
+           ├───────────────────┤
+           │ (free; heap later)│
+           │         ↑         │
+           │       stack       │ ← grows down
+memSize    └───────────────────┘ ← sp starts here
+```
+
+- **Null page:** `0x0000`–`0x0FFF`. Loads, stores, **and instruction fetches** here trap, which catches null-pointer bugs and bad jumps.
+- **Program:** loaded at `0x1000`.
+- **Stack:** `sp` starts at `memSize` (16-byte aligned) and grows down.
+
+### Startup state
+
+| State | Value |
+| --- | --- |
+| `pc` | `0x1000` |
+| `sp` (`r15`) | `memSize` |
+| All other registers (including `lr`) | `0` |
+| Memory | Zeroed, then the program is copied in at `0x1000` |
+
+Because `lr` starts at 0, returning from the top level jumps into the null page and traps. Programs must end with `halt` or `sys 0` (exit).
+
+### Program file format (v0.1)
+
+A **flat binary**: the file is the raw bytes of the program (instructions and data, little-endian), copied into memory starting at `0x1000`. There is no header, and execution begins at `0x1000`. A structured format (header, entry point, sections) may replace this in a later version.
+
+If the program doesn't fit between `0x1000` and `memSize`, the VM refuses to load it.
 
 ---
 
@@ -293,11 +348,8 @@ Later: `push`/`pop` (two instructions each).
 
 ## 11. Open Questions
 
-- Branch offset base: the branch's own address or PC + 4
-- Data alignment rules
-- Memory size and stack start location
-- `div`/`rem` result for `long.MinValue / -1`
-- Final system call list
+- Display/graphics system calls (future)
+- Structured executable format (header, entry point, sections) for a later version
 
 ---
 
@@ -306,3 +358,5 @@ Later: `push`/`pop` (two instructions each).
 - **v0.1 draft** (2026-11-09): initial design choices recorded.
 - **v0.1 draft** (2026-11-09): added the opcode map and full instruction list (45 instructions), traps, system calls (proposed), and pseudo-instructions. Decided: mul/div/rem with a divide-by-zero trap, size-based load/store names (`ld8`…`st64`), and sign-extended immediates.
 - **v0.1 draft** (2026-11-09): `r15` = `sp` decided. Register roles moved to [calling-convention.md](calling-convention.md).
+- **v0.1 draft** (2026-11-09): decided branch offsets relative to the branch's own address, required data alignment, memory layout (null page, program at `0x1000`, stack at the top, 1 MiB default), `MinValue / -1` wraps, sys 4 = print string, and unknown sys traps. Noted future display system calls. Little-endian confirmed.
+- **v0.1 draft** (2026-11-09): decided startup state, the null page also blocking instruction fetch, the flat binary file format, and that nonzero unused fields trap.
