@@ -30,9 +30,9 @@ Stack64 is a 64-bit, register-based virtual machine with a load/store architectu
 | Register | Role | Status |
 | --- | --- | --- |
 | `r0` | Always reads as zero. Writes are ignored. | Decided |
-| `r1`–`r13` | General purpose (calling-convention roles TBD) | Open |
+| `r1`–`r13` | General purpose (software roles defined in [calling-convention.md](calling-convention.md)) | Decided |
 | `r14` | `lr`: link register (return address) | Decided |
-| `r15` | `sp`: stack pointer | Proposed |
+| `r15` | `sp`: stack pointer | Decided |
 
 **PC** (program counter) is a separate register. It is not one of the 16 general-purpose registers and can't be named directly in instructions.
 
@@ -217,7 +217,7 @@ Foo:
   ret
 ```
 
-The full rules (argument registers, return registers, caller- vs callee-saved) will be in a separate calling-convention doc. **Status:** Open.
+The full rules (argument registers, return registers, caller- vs callee-saved, stack alignment) are in [calling-convention.md](calling-convention.md).
 
 ---
 
@@ -293,7 +293,6 @@ Later: `push`/`pop` (two instructions each).
 
 ## 11. Open Questions
 
-- Calling convention (argument/return/saved registers)
 - Branch offset base: the branch's own address or PC + 4
 - Data alignment rules
 - Memory size and stack start location
@@ -306,3 +305,4 @@ Later: `push`/`pop` (two instructions each).
 
 - **v0.1 draft** (2026-11-09): initial design choices recorded.
 - **v0.1 draft** (2026-11-09): added the opcode map and full instruction list (45 instructions), traps, system calls (proposed), and pseudo-instructions. Decided: mul/div/rem with a divide-by-zero trap, size-based load/store names (`ld8`…`st64`), and sign-extended immediates.
+- **v0.1 draft** (2026-11-09): `r15` = `sp` decided. Register roles moved to [calling-convention.md](calling-convention.md).
