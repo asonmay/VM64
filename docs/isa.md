@@ -17,6 +17,7 @@ Stack64 is a 64-bit, register-based virtual machine with a load/store architectu
 | Instruction alignment | 4 bytes | Decided |
 | Branching model | Compare-and-branch (no flags register) | Decided |
 | Call model | Link register | Decided |
+| Immediates | Sign-extended to 64 bits | Decided |
 | Byte order | Little-endian | Proposed |
 | Memory model | Flat, byte-addressed | Proposed |
 
@@ -37,91 +38,181 @@ Stack64 is a 64-bit, register-based virtual machine with a load/store architectu
 
 **Why `r0` = 0:** it removes the need for several opcodes. For example:
 - `mov rd, rs` → `add rd, rs, r0`
-- `li rd, 5` → `addi rd, r0, 5`
+- `nop` → `addi r0, r0, 0`
 - "branch if zero" → `beq rs, r0, label`
 
 ---
 
 ## 3. Instruction Encoding
 
-All instructions are 32 bits. The opcode is always the top 8 bits, and fields are nibble-aligned, so instructions are readable in a hex dump.
+All instructions are 32 bits. The opcode is always the top 8 bits (bits 31–24), and fields are nibble-aligned, so instructions are readable in a hex dump.
 
-### Proposed formats
+### Formats (Proposed)
 
 ```
-R-type:  [op:8][rd:4][rs:4][rt:4][unused:12]    add  rd, rs, rt
-I-type:  [op:8][rd:4][rs:4][imm:16]             addi rd, rs, imm  /  ld rd, [rs+imm]
-B-type:  [op:8][rs:4][rt:4][offset:16]          beq  rs, rt, label
-J-type:  [op:8][offset:24]                      jmp label  /  call label
+           31     24 23  20 19  16 15  12 11                 0
+R-type:   [ op:8   ][ rd:4 ][ rs:4 ][ rt:4 ][    unused:12     ]
+I-type:   [ op:8   ][ rd:4 ][ rs:4 ][          imm:16          ]
+B-type:   [ op:8   ][ rs:4 ][ rt:4 ][        offset:16         ]
+J-type:   [ op:8   ][                 offset:24                ]
 ```
 
-- Branch and jump offsets are signed and measured in **instructions** (multiplied by 4 to get bytes), relative to the branch's own address (TBD: own address or next instruction).
-  - B-type range: ±32K instructions (±128 KB)
-  - J-type range: ±8M instructions (±32 MB)
-- Immediates are sign-extended to 64 bits unless an instruction says otherwise (Open).
+Format-specific notes:
+- **Loads:** `rd` = destination, `rs` = base address register, `imm` = byte offset. `ld64 r1, [r15+8]`.
+- **Stores:** same layout as I-type, but `rd` holds the **value to store** (not a destination). `st64 r3, [r15+8]` stores r3.
+- **`movz` / `movk`:** the `rs` field holds the shift amount (0–3 → shift by 0, 16, 32, 48). Other values are illegal.
+- **`jr` / `callr`:** R-type, using only the `rs` field.
+- **`sys`:** I-type, using only `imm` (the service number).
+- Unused fields should be 0 (the assembler always writes 0).
 
-**Status:** Proposed.
+### Immediates (Decided)
 
-### Opcode 0x00 = HALT (Decided)
+All 16-bit immediates are **sign-extended** to 64 bits, including the logical ones (`andi`, `ori`, `xori`). One rule for every I-type instruction. Example: `andi rd, rs, -1` keeps all bits. Masks wider than 16 bits use `li`.
 
-The instruction word `0x00000000` decodes as `HALT`. If the program counter runs into zeroed memory, the VM stops instead of executing garbage.
+Exceptions: shift-immediate amounts use only the low 6 bits (0–63), and `movz`/`movk`/`sys` treat `imm` as an unsigned 16-bit value.
 
-### Opcode grouping (Proposed)
+### Branch and jump offsets (Proposed)
 
-| Range | Group |
-| --- | --- |
-| `0x0_` | System (HALT, SYS, NOP…) |
-| `0x1_` | ALU, register–register |
-| `0x2_` | ALU, register–immediate |
-| `0x3_` | Memory (loads/stores) |
-| `0x4_` | Branches |
-| `0x5_` | Jumps / calls |
+Branch and jump offsets are signed and measured in **instructions** (multiplied by 4 to get bytes), relative to the branch's own address (Open: own address or PC + 4).
+- B-type range: ±32K instructions (±128 KB)
+- J-type range: ±8M instructions (±32 MB)
 
 ---
 
-## 4. Branching (Decided)
+## 4. Opcode Map (Decided)
 
-Stack64 uses **compare-and-branch**. There is no flags register. Each branch compares two registers and jumps if the condition holds.
+The **high hex digit is the group** and the **low hex digit is the instruction**. Related instructions are placed so their bits carry meaning, which simplifies decoding.
 
-| Instruction | Meaning |
+| Range | Group |
 | --- | --- |
-| `beq rs, rt, label` | branch if `rs == rt` |
-| `bne rs, rt, label` | branch if `rs != rt` |
-| `blt rs, rt, label` | branch if `rs < rt` (signed) |
-| `bge rs, rt, label` | branch if `rs >= rt` (signed) |
-| `bltu rs, rt, label` | branch if `rs < rt` (unsigned) |
-| `bgeu rs, rt, label` | branch if `rs >= rt` (unsigned) |
+| `0x0_` | System |
+| `0x1_` | ALU, register–register |
+| `0x2_` | ALU, register–immediate, and constants |
+| `0x3_` | Memory |
+| `0x4_` | Branches |
+| `0x5_` | Jumps and calls |
+| `0x6_`–`0xF_` | Reserved |
 
-For a comparison result as a value:
+Any reserved or unassigned opcode causes an **illegal instruction trap** (see §6).
 
-| Instruction | Meaning |
-| --- | --- |
-| `slt rd, rs, rt` | `rd = (rs < rt) ? 1 : 0` (signed) |
-| `sltu rd, rs, rt` | `rd = (rs < rt) ? 1 : 0` (unsigned) |
+### 0x0_ System
 
-`bgt`, `ble`, etc. are **assembler pseudo-instructions** that swap the operands (e.g. `bgt a, b` → `blt b, a`).
+| Op | Instr | Format | Behavior |
+| --- | --- | --- | --- |
+| `0x00` | `halt` | — | Stop the VM. The word `0x00000000` is `halt`, so running into zeroed memory stops the VM. |
+| `0x01` | `sys imm` | I | System call. `imm` = service number (see §7). |
 
-**Why:** no hidden state, a simpler VM, and an easier compiler later.
+### 0x1_ ALU, register–register (R-type)
+
+| Op | Instr | Behavior |
+| --- | --- | --- |
+| `0x10` | `add rd, rs, rt` | `rd = rs + rt` |
+| `0x11` | `sub rd, rs, rt` | `rd = rs - rt` |
+| `0x12` | `and rd, rs, rt` | `rd = rs & rt` |
+| `0x13` | `or rd, rs, rt` | `rd = rs \| rt` |
+| `0x14` | `xor rd, rs, rt` | `rd = rs ^ rt` |
+| `0x15` | `sll rd, rs, rt` | `rd = rs << (rt & 63)` |
+| `0x16` | `srl rd, rs, rt` | `rd = rs >> (rt & 63)`, logical (fill with 0s) |
+| `0x17` | `sra rd, rs, rt` | `rd = rs >> (rt & 63)`, arithmetic (copy sign bit) |
+| `0x18` | `slt rd, rs, rt` | `rd = (rs < rt) ? 1 : 0`, signed |
+| `0x19` | `sltu rd, rs, rt` | `rd = (rs < rt) ? 1 : 0`, unsigned |
+| `0x1A` | `mul rd, rs, rt` | `rd = rs * rt` (low 64 bits) |
+| `0x1B` | `div rd, rs, rt` | `rd = rs / rt`, signed. Traps if `rt == 0`. |
+| `0x1C` | `divu rd, rs, rt` | `rd = rs / rt`, unsigned. Traps if `rt == 0`. |
+| `0x1D` | `rem rd, rs, rt` | `rd = rs % rt`, signed. Traps if `rt == 0`. |
+| `0x1E` | `remu rd, rs, rt` | `rd = rs % rt`, unsigned. Traps if `rt == 0`. |
+
+Arithmetic wraps on overflow (no trap). Open: the result of `div`/`rem` for `long.MinValue / -1`.
+
+### 0x2_ ALU, register–immediate (I-type)
+
+**Pattern:** each immediate instruction's opcode = the matching register–register opcode + `0x10`.
+
+| Op | Instr | Behavior |
+| --- | --- | --- |
+| `0x20` | `addi rd, rs, imm` | `rd = rs + imm` |
+| `0x21` | *(reserved)* | No `subi`. Use `addi` with a negative immediate. |
+| `0x22` | `andi rd, rs, imm` | `rd = rs & imm` |
+| `0x23` | `ori rd, rs, imm` | `rd = rs \| imm` |
+| `0x24` | `xori rd, rs, imm` | `rd = rs ^ imm` |
+| `0x25` | `slli rd, rs, imm` | `rd = rs << (imm & 63)` |
+| `0x26` | `srli rd, rs, imm` | `rd = rs >> (imm & 63)`, logical |
+| `0x27` | `srai rd, rs, imm` | `rd = rs >> (imm & 63)`, arithmetic |
+| `0x28` | `slti rd, rs, imm` | `rd = (rs < imm) ? 1 : 0`, signed |
+| `0x29` | `sltiu rd, rs, imm` | `rd = (rs < imm) ? 1 : 0`, unsigned |
+| `0x2E` | `movz rd, imm, shift` | `rd = imm << shift` (all other bits zero) |
+| `0x2F` | `movk rd, imm, shift` | Replace bits `[shift, shift+16)` of `rd` with `imm` and keep the rest |
+
+`0x2A`–`0x2D` are reserved. `shift` is 0, 16, 32, or 48. A full 64-bit constant takes at most 4 instructions. Use the `li` pseudo-instruction instead of writing these by hand.
+
+### 0x3_ Memory (I-type)
+
+| Op | Instr | Behavior |
+| --- | --- | --- |
+| `0x30` | `ld8 rd, [rs+imm]` | Load 8 bits, sign-extend |
+| `0x31` | `ld8u rd, [rs+imm]` | Load 8 bits, zero-extend |
+| `0x32` | `ld16 rd, [rs+imm]` | Load 16 bits, sign-extend |
+| `0x33` | `ld16u rd, [rs+imm]` | Load 16 bits, zero-extend |
+| `0x34` | `ld32 rd, [rs+imm]` | Load 32 bits, sign-extend |
+| `0x35` | `ld32u rd, [rs+imm]` | Load 32 bits, zero-extend |
+| `0x36` | `ld64 rd, [rs+imm]` | Load 64 bits |
+| `0x38` | `st8 rd, [rs+imm]` | Store low 8 bits of `rd` |
+| `0x39` | `st16 rd, [rs+imm]` | Store low 16 bits of `rd` |
+| `0x3A` | `st32 rd, [rs+imm]` | Store low 32 bits of `rd` |
+| `0x3B` | `st64 rd, [rs+imm]` | Store all 64 bits of `rd` |
+
+How the opcode bits line up:
+- Bit 3: 1 = store, 0 = load.
+- Loads: bit 0 = unsigned, and bits 1–2 = size (0 = 8, 1 = 16, 2 = 32, 3 = 64 bits).
+- Stores: bits 0–1 = size.
+- So `sizeInBytes = 1 << ((op >> 1) & 3)` for loads and `1 << (op & 3)` for stores.
+
+`0x37` and `0x3C`–`0x3F` are reserved. Accessing an address outside memory traps (see §6).
+
+### 0x4_ Branches (B-type)
+
+| Op | Instr | Branch if |
+| --- | --- | --- |
+| `0x40` | `beq rs, rt, label` | `rs == rt` |
+| `0x41` | `bne rs, rt, label` | `rs != rt` |
+| `0x42` | `blt rs, rt, label` | `rs < rt` (signed) |
+| `0x43` | `bge rs, rt, label` | `rs >= rt` (signed) |
+| `0x44` | `bltu rs, rt, label` | `rs < rt` (unsigned) |
+| `0x45` | `bgeu rs, rt, label` | `rs >= rt` (unsigned) |
+
+**Pattern:** bit 0 flips the condition. Each even/odd pair is an exact opposite.
+
+**Why compare-and-branch:** no hidden flags state, a simpler VM, and an easier compiler later.
+
+### 0x5_ Jumps and calls
+
+| Op | Instr | Format | Behavior |
+| --- | --- | --- | --- |
+| `0x50` | `jmp label` | J | `PC = PC + offset*4` |
+| `0x51` | `call label` | J | `lr = PC + 4`, then `PC = PC + offset*4` |
+| `0x52` | `jr rs` | R | `PC = rs` |
+| `0x53` | `callr rs` | R | `lr = PC + 4`, then `PC = rs` |
+
+**Pattern:** bit 0 = also set `lr`.
+
+`jr` and `callr` jump to an address computed at runtime, for function pointers, `switch` jump tables, and returns (`ret` = `jr lr`). Jumping to an address that isn't 4-byte aligned traps.
+
+**Total: 45 instructions.**
 
 ---
 
 ## 5. Calls and Returns (Decided)
 
-Calls use a **link register** (`r14` / `lr`).
+Calls use a **link register** (`r14` / `lr`). `call` saves the return address in `lr` and doesn't touch memory. `ret` (a pseudo-instruction for `jr lr`) jumps back.
 
-| Instruction | Behavior |
-| --- | --- |
-| `call label` | `lr = PC + 4`, then jump to `label` |
-| `ret` | `PC = lr` |
-
-`call` does not touch memory. A function that calls other functions (a non-leaf function) must save `lr` on the stack before the call and restore it afterward:
+A function that calls other functions (a non-leaf function) must save `lr` on the stack before the call and restore it afterward:
 
 ```
 Foo:
-  subi sp, sp, 8
-  st   lr, [sp+0]
+  addi sp, sp, -8
+  st64 lr, [sp+0]
   call Bar
-  ld   lr, [sp+0]
+  ld64 lr, [sp+0]
   addi sp, sp, 8
   ret
 ```
@@ -130,58 +221,88 @@ The full rules (argument registers, return registers, caller- vs callee-saved) w
 
 ---
 
-## 6. Memory (Proposed)
+## 6. Traps (Decided for v0.1)
+
+A **trap** stops the VM with an error: the cause and the PC of the faulting instruction. There is no OS in v0.1, so traps aren't recoverable. Later versions will route traps to an OS handler.
+
+| Cause | When |
+| --- | --- |
+| Illegal instruction | Reserved/unassigned opcode, or an illegal field value (e.g. `movz` shift > 3) |
+| Divide by zero | `div`, `divu`, `rem`, `remu` with `rt == 0` |
+| Memory out of bounds | Load or store outside memory (Proposed) |
+| Misaligned jump | `jr`/`callr` to an address that isn't a multiple of 4 (Proposed) |
+
+---
+
+## 7. System Calls (Proposed)
+
+`sys imm` asks the VM (and later, the OS) to do something a program can't do on its own, such as I/O or exiting. `imm` selects the service. Arguments and results are passed in registers.
+
+| `imm` | Service | Arguments | Result |
+| --- | --- | --- | --- |
+| 0 | exit | `r1` = exit code | — (VM stops) |
+| 1 | print char | `r1` = character (low 8 bits) | — |
+| 2 | print integer | `r1` = signed 64-bit value | — |
+| 3 | read char | — | `r1` = character, or −1 at end of input |
+
+Open: the exact service list and argument registers (should match the calling convention).
+
+---
+
+## 8. Memory (Proposed)
 
 - **Load/store architecture:** only load and store instructions access memory.
 - **Address space:** flat and byte-addressed, with the size set when the VM starts (e.g. 1 MB).
 - **Byte order:** little-endian.
-- **Access sizes:** 8, 16, 32, and 64 bits.
-  - Loads come in sign-extending and zero-extending forms (e.g. `ldb` / `ldbu`).
 - **Data alignment:** Open (allow unaligned, or trap).
 - **Stack:** grows downward from the top of memory (Open).
 
 ---
 
-## 7. Large Constants (Proposed)
+## 9. Assembler Pseudo-Instructions
 
-A 32-bit instruction can't hold a 64-bit constant, so constants are built 16 bits at a time:
+These are expanded by the assembler. The VM never sees them, and they have no opcodes.
 
-| Instruction | Behavior |
+| Pseudo | Expands to |
 | --- | --- |
-| `movz rd, imm16, shift` | `rd = imm16 << shift` (all other bits zero) |
-| `movk rd, imm16, shift` | replace bits `[shift, shift+16)` of `rd` with `imm16` and keep the rest |
+| `nop` | `addi r0, r0, 0` |
+| `mov rd, rs` | `add rd, rs, r0` |
+| `li rd, imm64` | 1 instruction (`addi rd, r0, imm`) if the value fits in a signed 16-bit immediate, else 1–4 `movz`/`movk` |
+| `subi rd, rs, imm` | `addi rd, rs, -imm` |
+| `not rd, rs` | `xori rd, rs, -1` |
+| `neg rd, rs` | `sub rd, r0, rs` |
+| `bgt rs, rt, label` | `blt rt, rs, label` |
+| `ble rs, rt, label` | `bge rt, rs, label` |
+| `bgtu rs, rt, label` | `bltu rt, rs, label` |
+| `bleu rs, rt, label` | `bgeu rt, rs, label` |
+| `beqz rs, label` | `beq rs, r0, label` |
+| `bnez rs, label` | `bne rs, r0, label` |
+| `ret` | `jr lr` |
 
-`shift` is 0, 16, 32, or 48. A full 64-bit constant takes at most 4 instructions. The assembler provides a `li rd, imm64` pseudo-instruction that expands to the shortest sequence.
-
----
-
-## 8. System (Proposed)
-
-| Instruction | Behavior |
-| --- | --- |
-| `halt` | Stop the VM (opcode `0x00`, Decided) |
-| `sys imm` | Trap / system call. Early uses: print a character, exit. Later: the entry point into the OS. |
-
----
-
-## 9. Instruction List
-
-**Open.** To be filled in for v0.1 (target: about 25–35 instructions).
+Later: `push`/`pop` (two instructions each).
 
 ---
 
-## 10. Open Questions
+## 10. Not in v0.1
 
-- Exact v0.1 instruction list and opcode numbers
+- Floating point
+- Interrupts, exceptions handled by an OS, privileged mode
+- Atomics, SIMD
+
+---
+
+## 11. Open Questions
+
 - Calling convention (argument/return/saved registers)
 - Branch offset base: the branch's own address or PC + 4
 - Data alignment rules
 - Memory size and stack start location
-- Multiply/divide and shifts in v0.1 or later
-- Interrupts and exceptions (later version)
+- `div`/`rem` result for `long.MinValue / -1`
+- Final system call list
 
 ---
 
 ## Changelog
 
 - **v0.1 draft** (2026-11-09): initial design choices recorded.
+- **v0.1 draft** (2026-11-09): added the opcode map and full instruction list (45 instructions), traps, system calls (proposed), and pseudo-instructions. Decided: mul/div/rem with a divide-by-zero trap, size-based load/store names (`ld8`…`st64`), and sign-extended immediates.
