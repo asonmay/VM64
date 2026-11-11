@@ -208,7 +208,7 @@ How the opcode bits line up:
 
 `jr` and `callr` jump to an address computed at runtime, for function pointers, `switch` jump tables, and returns (`ret` = `jr lr`). Jumping to an address that isn't 4-byte aligned traps.
 
-**Total: 45 instructions.**
+**Total: 49 instructions** (System 2, ALU register 15, ALU immediate + constants 11, Memory 11, Branches 6, Jumps 4).
 
 ---
 
@@ -356,7 +356,7 @@ Later: `push`/`pop` (two instructions each).
 ## Changelog
 
 - **v0.1 draft** (2026-11-09): initial design choices recorded.
-- **v0.1 draft** (2026-11-09): added the opcode map and full instruction list (45 instructions), traps, system calls (proposed), and pseudo-instructions. Decided: mul/div/rem with a divide-by-zero trap, size-based load/store names (`ld8`…`st64`), and sign-extended immediates.
+- **v0.1 draft** (2026-11-09): added the opcode map and full instruction list (49 instructions; originally miscounted as 45), traps, system calls (proposed), and pseudo-instructions. Decided: mul/div/rem with a divide-by-zero trap, size-based load/store names (`ld8`…`st64`), and sign-extended immediates.
 - **v0.1 draft** (2026-11-09): `r15` = `sp` decided. Register roles moved to [calling-convention.md](calling-convention.md).
 - **v0.1 draft** (2026-11-09): decided branch offsets relative to the branch's own address, required data alignment, memory layout (null page, program at `0x1000`, stack at the top, 1 MiB default), `MinValue / -1` wraps, sys 4 = print string, and unknown sys traps. Noted future display system calls. Little-endian confirmed.
 - **v0.1 draft** (2026-11-09): decided startup state, the null page also blocking instruction fetch, the flat binary file format, and that nonzero unused fields trap.
