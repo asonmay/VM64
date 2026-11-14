@@ -16,7 +16,6 @@ public class OpcodeTableTests
             Assert.True(rows == 1, $"{op} has {rows} rows, expected 1");
         }
     }
-    
     // IsDefined must agree with the enum for all 256 possible bytes.
     [Fact]
     public void IsDefined_MatchesEnumForEveryByte()
