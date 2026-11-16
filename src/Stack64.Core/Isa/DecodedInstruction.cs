@@ -10,6 +10,9 @@ public struct DecodedInstruction
     public int Rt { get; }
     public long Imm { get; }
 
+    /// <summary>
+    /// Creates a decoded instruction. Fields the instruction's format doesn't use should be 0.
+    /// </summary>
     public DecodedInstruction(Opcode opcode, int rd, int rs, int rt, long imm)
     {
         Opcode = opcode;

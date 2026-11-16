@@ -4,8 +4,11 @@ namespace Stack64.Tests.Core;
 
 public class InstructionDecoderTests
 {
-    // Words worked out by hand from the formats in docs/isa.md.
-    // Columns: word, opcode, rd, rs, rt, imm.
+    /// <summary>
+    /// Checks that legal words decode to the right opcode and fields. The words were
+    /// worked out by hand from the formats in docs/isa.md.
+    /// Columns: word, opcode, rd, rs, rt, imm.
+    /// </summary>
     [Theory]
     [InlineData(0x00000000u, Opcode.Halt, 0, 0, 0, 0L)]        // halt
     [InlineData(0x10123000u, Opcode.Add, 1, 2, 3, 0L)]         // add r1, r2, r3
@@ -34,6 +37,10 @@ public class InstructionDecoderTests
         Assert.Equal(imm, instruction.Imm);
     }
 
+    /// <summary>
+    /// Checks that illegal words are rejected: reserved opcodes, nonzero unused fields,
+    /// and a movz shift above 3.
+    /// </summary>
     [Theory]
     [InlineData(0x21000000u)] // reserved opcode (no subi)
     [InlineData(0xFF000000u)] // opcode past the last group

@@ -4,8 +4,10 @@ namespace Stack64.Tests.Core;
 
 public class OpcodeTableTests
 {
-    // Catches a forgotten row (an opcode with no row) and a repeated row
-    // (two rows for the same opcode).
+    /// <summary>
+    /// Checks that every opcode has exactly one row, which catches a forgotten row
+    /// and a repeated row.
+    /// </summary>
     [Fact]
     public void All_HasExactlyOneRowForEveryOpcode()
     {
@@ -16,7 +18,10 @@ public class OpcodeTableTests
             Assert.True(rows == 1, $"{op} has {rows} rows, expected 1");
         }
     }
-    // IsDefined must agree with the enum for all 256 possible bytes.
+
+    /// <summary>
+    /// Checks that IsDefined agrees with the Opcode enum for all 256 possible bytes.
+    /// </summary>
     [Fact]
     public void IsDefined_MatchesEnumForEveryByte()
     {

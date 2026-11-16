@@ -79,8 +79,10 @@ public static class OpcodeTable
     private static readonly Dictionary<Opcode, OpcodeInfo> ByOpcode = new();
     private static readonly Dictionary<string, OpcodeInfo> ByMnemonic = new(StringComparer.OrdinalIgnoreCase);
 
-    // Runs once, after the fields above are initialized. Add throws on a duplicate
-    // key, so a repeated opcode or mnemonic in All fails loudly the first time the table is used.
+    /// <summary>
+    /// Fills both dictionaries from <see cref="All"/>. Runs once, the first time the table is used,
+    /// and throws if two rows share an opcode or a mnemonic.
+    /// </summary>
     static OpcodeTable()
     {
         foreach (OpcodeInfo info in All)

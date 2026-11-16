@@ -15,18 +15,15 @@ public static class InstructionDecoder
     /// </summary>
     public static bool TryDecode(uint word, out DecodedInstruction instruction)
     {
-        // The opcode is always the top 8 bits, whatever the format is.
         byte opcodeByte = (byte)((word >> 24) & 0xFF);
         Opcode opcode = (Opcode)opcodeByte;
 
-        // No row in the table means the opcode is reserved.
         if (!OpcodeTable.TryGet(opcode, out OpcodeInfo? info))
         {
             instruction = default;
             return false;
         }
 
-        // The format says which bits hold which field, so each one has its own helper.
         switch(info.Format)
         {
             case InstructionFormat.R:
@@ -45,10 +42,11 @@ public static class InstructionDecoder
         }
     }
 
-    // [ op:8 ][ unused:24 ]   Just halt.
+    /// <summary>
+    /// Decodes halt: [ op:8 ][ unused:24 ]. Illegal if any unused bit is set.
+    /// </summary>
     private static bool DecodeNone(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
-        // Everything below the opcode is unused, so it must be 0.
         if ((word & 0xFFFFFF) != 0)
         {
             instruction = default;
@@ -59,21 +57,22 @@ public static class InstructionDecoder
         return true;
     }
 
-    // [ op:8 ][ rd:4 ][ rs:4 ][ rt:4 ][ unused:12 ]
+    /// <summary>
+    /// Decodes an R-type: [ op:8 ][ rd:4 ][ rs:4 ][ rt:4 ][ unused:12 ].
+    /// Illegal if the low 12 bits are set, or if jr or callr has a nonzero rd or rt.
+    /// </summary>
     private static bool DecodeR(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         int rd = (int)((word >> 20) & 0xF);
         int rs = (int)((word >> 16) & 0xF);
         int rt = (int)((word >> 12) & 0xF);
 
-        // The low 12 bits are unused in every R-type.
         if ((word & 0xFFF) != 0)
         {
             instruction = default;
             return false;
         }
 
-        // jr and callr only use rs, so rd and rt are unused too.
         if (info.OperandShape == OperandShape.Rs && (rd != 0 || rt != 0))
         {
             instruction = default;
@@ -84,7 +83,11 @@ public static class InstructionDecoder
         return true;
     }
 
-    // [ op:8 ][ rd:4 ][ rs:4 ][ imm:16 ]
+    /// <summary>
+    /// Decodes an I-type: [ op:8 ][ rd:4 ][ rs:4 ][ imm:16 ].
+    /// The immediate is sign-extended, except for movz, movk, and sys, where it is unsigned.
+    /// Illegal if movz or movk has a shift (rs) above 3, or if sys has a nonzero rd or rs.
+    /// </summary>
     private static bool DecodeI(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         int rd = (int)((word >> 20) & 0xF);
@@ -94,8 +97,6 @@ public static class InstructionDecoder
 
         switch(info.OperandShape)
         {
-            // movz and movk: imm is unsigned, and the rs field holds the shift
-            // (0-3, meaning shift by 0, 16, 32, or 48 bits).
             case OperandShape.RdImmShift:
                 if (rs > 3)
                 {
@@ -105,7 +106,6 @@ public static class InstructionDecoder
                 imm = rawImm;
                 break;
 
-            // sys: imm is the unsigned service number, and rd and rs are unused.
             case OperandShape.Imm:
                 if (rd != 0 || rs != 0)
                 {
@@ -115,9 +115,6 @@ public static class InstructionDecoder
                 imm = rawImm;
                 break;
 
-            // Everything else (addi, loads, stores, ...): sign-extend the 16 bits.
-            // Casting to short reads the bits as signed, so 0xFFFF becomes -1,
-            // and widening to long keeps that value.
             default:
                 imm = (short)rawImm;
                 break;
@@ -127,26 +124,26 @@ public static class InstructionDecoder
         return true;
     }
 
-    // [ op:8 ][ rs:4 ][ rt:4 ][ offset:16 ]
-    // The two registers sit where rd and rs are in the other formats.
+    /// <summary>
+    /// Decodes a B-type: [ op:8 ][ rs:4 ][ rt:4 ][ offset:16 ].
+    /// The offset goes in Imm, is sign-extended, and counts instructions, not bytes.
+    /// </summary>
     private static bool DecodeB(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         int rs = (int)((word >> 20) & 0xF);
         int rt = (int)((word >> 16) & 0xF);
-
-        // The offset is signed (branches can go backward) and counts instructions, not bytes.
         long offset = (short)(word & 0xFFFF);
 
         instruction = new DecodedInstruction(info.Opcode, 0, rs, rt, offset);
         return true;
     }
 
-    // [ op:8 ][ offset:24 ]
+    /// <summary>
+    /// Decodes a J-type: [ op:8 ][ offset:24 ].
+    /// The offset goes in Imm, is sign-extended from 24 bits, and counts instructions, not bytes.
+    /// </summary>
     private static bool DecodeJ(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
-        // There is no 24-bit type to cast to, so sign-extend with shifts instead:
-        // shift left by 8 to push the opcode out and put the offset's sign bit at
-        // the top of an int, then shift right by 8. On an int, >> copies the sign bit.
         long offset = ((int)(word << 8)) >> 8;
 
         instruction = new DecodedInstruction(info.Opcode, 0, 0, 0, offset);

@@ -20,6 +20,7 @@ public class OpcodeInfo
     /// <summary>How the fields are packed into the 32-bit word, for example <c>I</c>.</summary>
     public InstructionFormat Format {get;}
 
+    /// <summary>Creates one table row from its four values.</summary>
     public OpcodeInfo(Opcode opcode, string mnemonic, OperandShape operandShape, InstructionFormat format)
     {
         Opcode = opcode;
