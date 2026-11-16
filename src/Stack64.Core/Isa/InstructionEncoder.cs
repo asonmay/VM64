@@ -2,13 +2,15 @@ using System;
 
 namespace Stack64.Core.Isa;
 
+// SUMMARY:
+// Turns a DecodedInstruction into its 32-bit instruction word (see "Formats" in
+// docs/isa.md). It is the reverse of InstructionDecoder, and the assembler uses it.
 public static class InstructionEncoder
 {
-    /// <summary>
-    /// Packs a decoded instruction into its 32-bit word, the reverse of
-    /// <see cref="InstructionDecoder.TryDecode"/>. Throws <see cref="ArgumentOutOfRangeException"/>
-    /// if a field doesn't fit or the opcode is not in the table.
-    /// </summary>
+    // SUMMARY:
+    // Packs a decoded instruction into its 32-bit word, the reverse of
+    // TryDecode. Throws ArgumentOutOfRangeException
+    // if a field doesn't fit or the opcode is not in the table.
     public static uint Encode(DecodedInstruction inst)
     {
         if (!OpcodeTable.TryGet(inst.Opcode, out OpcodeInfo? info))
@@ -33,9 +35,8 @@ public static class InstructionEncoder
         }
     }
 
-    /// <summary>
-    /// Encodes halt: [ op:8 ][ unused:24 ]. Every field must be 0.
-    /// </summary>
+    // SUMMARY:
+    // Encodes halt: [ op:8 ][ unused:24 ]. Every field must be 0.
     private static uint EncodeNone(DecodedInstruction inst, OpcodeInfo info)
     {
         CheckRange(inst.Rd, 0, 0, "Rd");
@@ -46,10 +47,9 @@ public static class InstructionEncoder
         return (uint)info.Opcode << 24;
     }
 
-    /// <summary>
-    /// Encodes an R-type: [ op:8 ][ rd:4 ][ rs:4 ][ rt:4 ][ unused:12 ].
-    /// jr and callr only use rs, so their rd and rt must be 0.
-    /// </summary>
+    // SUMMARY:
+    // Encodes an R-type: [ op:8 ][ rd:4 ][ rs:4 ][ rt:4 ][ unused:12 ].
+    // jr and callr only use rs, so their rd and rt must be 0.
     private static uint EncodeR(DecodedInstruction inst, OpcodeInfo info)
     {
         CheckRange(inst.Rs, 0, 15, "Rs");
@@ -72,12 +72,11 @@ public static class InstructionEncoder
             | ((uint)inst.Rt << 12);
     }
 
-    /// <summary>
-    /// Encodes an I-type: [ op:8 ][ rd:4 ][ rs:4 ][ imm:16 ].
-    /// The immediate is signed (-32768 to 32767), except for movz, movk, and sys,
-    /// where it is unsigned (0 to 65535). For movz and movk, rs is the shift (0 to 3).
-    /// For sys, rd and rs must be 0.
-    /// </summary>
+    // SUMMARY:
+    // Encodes an I-type: [ op:8 ][ rd:4 ][ rs:4 ][ imm:16 ].
+    // The immediate is signed (-32768 to 32767), except for movz, movk, and sys,
+    // where it is unsigned (0 to 65535). For movz and movk, rs is the shift (0 to 3).
+    // For sys, rd and rs must be 0.
     private static uint EncodeI(DecodedInstruction inst, OpcodeInfo info)
     {
         CheckRange(inst.Rt, 0, 0, "Rt");
@@ -109,10 +108,9 @@ public static class InstructionEncoder
             | ((uint)inst.Imm & 0xFFFF);
     }
 
-    /// <summary>
-    /// Encodes a B-type: [ op:8 ][ rs:4 ][ rt:4 ][ offset:16 ].
-    /// The offset is in Imm, counts instructions, and is signed (-32768 to 32767).
-    /// </summary>
+    // SUMMARY:
+    // Encodes a B-type: [ op:8 ][ rs:4 ][ rt:4 ][ offset:16 ].
+    // The offset is in Imm, counts instructions, and is signed (-32768 to 32767).
     private static uint EncodeB(DecodedInstruction inst, OpcodeInfo info)
     {
         CheckRange(inst.Rd, 0, 0, "Rd");
@@ -126,10 +124,9 @@ public static class InstructionEncoder
             | ((uint)inst.Imm & 0xFFFF);
     }
 
-    /// <summary>
-    /// Encodes a J-type: [ op:8 ][ offset:24 ].
-    /// The offset is in Imm, counts instructions, and is signed (-8388608 to 8388607).
-    /// </summary>
+    // SUMMARY:
+    // Encodes a J-type: [ op:8 ][ offset:24 ].
+    // The offset is in Imm, counts instructions, and is signed (-8388608 to 8388607).
     private static uint EncodeJ(DecodedInstruction inst, OpcodeInfo info)
     {
         CheckRange(inst.Rd, 0, 0, "Rd");
@@ -141,10 +138,9 @@ public static class InstructionEncoder
             | ((uint)inst.Imm & 0xFFFFFF);
     }
 
-    /// <summary>
-    /// Throws <see cref="ArgumentOutOfRangeException"/> if a field's value is outside min to max.
-    /// A range of 0 to 0 means the field is unused and must be 0.
-    /// </summary>
+    // SUMMARY:
+    // Throws ArgumentOutOfRangeException if a field's value is outside min to max.
+    // A range of 0 to 0 means the field is unused and must be 0.
     private static void CheckRange(long value, long min, long max, string fieldName)
     {
         if (value < min || value > max)

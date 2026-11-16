@@ -2,26 +2,28 @@ using Stack64.Core.Isa;
 
 namespace Stack64.Tests.Core;
 
+// SUMMARY:
+// Tests for InstructionEncoder: known words from the spec, an encode-then-decode
+// round trip for every opcode, and values that must be refused.
 public class InstructionEncoderTests
 {
-    /// <summary>
-    /// Checks that instructions encode to the exact word the spec gives. The expected words
-    /// were worked out by hand from the formats in docs/isa.md, so this catches an encoder
-    /// and decoder that are wrong in the same way.
-    /// Columns: opcode, rd, rs, rt, imm, expected word.
-    /// </summary>
+    // SUMMARY:
+    // Checks that instructions encode to the exact word the spec gives. The expected words
+    // were worked out by hand from the formats in docs/isa.md, so this catches an encoder
+    // and decoder that are wrong in the same way.
+    // Columns: opcode, rd, rs, rt, imm, expected word.
     [Theory]
-    [InlineData(Opcode.Halt, 0, 0, 0, 0L, 0x00000000u)]        // halt
-    [InlineData(Opcode.Sys, 0, 0, 0, 1L, 0x01000001u)]         // sys 1
-    [InlineData(Opcode.Add, 1, 2, 3, 0L, 0x10123000u)]         // add r1, r2, r3
-    [InlineData(Opcode.Addi, 1, 0, 0, 5L, 0x20100005u)]        // addi r1, r0, 5
-    [InlineData(Opcode.Addi, 1, 1, 0, -1L, 0x2011FFFFu)]       // addi r1, r1, -1
-    [InlineData(Opcode.Movz, 1, 1, 0, 65535L, 0x2E11FFFFu)]    // movz r1, 0xFFFF, 16
-    [InlineData(Opcode.St64, 3, 15, 0, -8L, 0x3B3FFFF8u)]      // st64 r3, [r15-8]
-    [InlineData(Opcode.Beq, 0, 1, 2, -2L, 0x4012FFFEu)]        // beq r1, r2, back 2 instructions
-    [InlineData(Opcode.Jmp, 0, 0, 0, -1L, 0x50FFFFFFu)]        // jmp back 1
-    [InlineData(Opcode.Call, 0, 0, 0, 8388607L, 0x517FFFFFu)]  // most positive 24-bit offset
-    [InlineData(Opcode.Jr, 0, 14, 0, 0L, 0x520E0000u)]         // jr r14   (ret)
+    [InlineData(Opcode.Halt, 0, 0, 0, 0L, 0x00000000u)]
+    [InlineData(Opcode.Sys, 0, 0, 0, 1L, 0x01000001u)]
+    [InlineData(Opcode.Add, 1, 2, 3, 0L, 0x10123000u)]
+    [InlineData(Opcode.Addi, 1, 0, 0, 5L, 0x20100005u)]
+    [InlineData(Opcode.Addi, 1, 1, 0, -1L, 0x2011FFFFu)]
+    [InlineData(Opcode.Movz, 1, 1, 0, 65535L, 0x2E11FFFFu)]
+    [InlineData(Opcode.St64, 3, 15, 0, -8L, 0x3B3FFFF8u)]
+    [InlineData(Opcode.Beq, 0, 1, 2, -2L, 0x4012FFFEu)]
+    [InlineData(Opcode.Jmp, 0, 0, 0, -1L, 0x50FFFFFFu)]
+    [InlineData(Opcode.Call, 0, 0, 0, 8388607L, 0x517FFFFFu)]
+    [InlineData(Opcode.Jr, 0, 14, 0, 0L, 0x520E0000u)]
     public void Encode_ProducesSpecWord(Opcode opcode, int rd, int rs, int rt, long imm, uint expectedWord)
     {
         DecodedInstruction instruction = new DecodedInstruction(opcode, rd, rs, rt, imm);
@@ -29,11 +31,10 @@ public class InstructionEncoderTests
         Assert.Equal(expectedWord, InstructionEncoder.Encode(instruction));
     }
 
-    /// <summary>
-    /// Checks that encoding and then decoding gives back the same instruction, for every
-    /// row in the opcode table, using the smallest and largest values each field allows.
-    /// A new opcode is covered automatically once it has a row.
-    /// </summary>
+    // SUMMARY:
+    // Checks that encoding and then decoding gives back the same instruction, for every
+    // row in the opcode table, using the smallest and largest values each field allows.
+    // A new opcode is covered automatically once it has a row.
     [Fact]
     public void Encode_ThenDecode_GivesBackSameInstruction()
     {
@@ -49,25 +50,24 @@ public class InstructionEncoderTests
         }
     }
 
-    /// <summary>
-    /// Checks that a value that doesn't fit its field, or an opcode that isn't in the table,
-    /// throws instead of producing a wrong word.
-    /// Columns: opcode, rd, rs, rt, imm.
-    /// </summary>
+    // SUMMARY:
+    // Checks that a value that doesn't fit its field, or an opcode that isn't in the table,
+    // throws instead of producing a wrong word.
+    // Columns: opcode, rd, rs, rt, imm.
     [Theory]
-    [InlineData(Opcode.Add, 16, 0, 0, 0L)]         // register above 15
-    [InlineData(Opcode.Add, 0, -1, 0, 0L)]         // negative register
-    [InlineData(Opcode.Addi, 1, 0, 0, 40000L)]     // immediate too large for signed 16 bits
-    [InlineData(Opcode.Addi, 1, 0, 0, -32769L)]    // immediate too small
-    [InlineData(Opcode.Movz, 1, 4, 0, 0L)]         // shift above 3
-    [InlineData(Opcode.Movz, 1, 0, 0, -1L)]        // movz immediate is unsigned
-    [InlineData(Opcode.Sys, 0, 0, 0, 65536L)]      // service number too large
-    [InlineData(Opcode.Beq, 0, 1, 2, 32768L)]      // branch offset too large
-    [InlineData(Opcode.Jmp, 0, 0, 0, 8388608L)]    // jump offset too large for 24 bits
-    [InlineData(Opcode.Jr, 1, 14, 0, 0L)]          // jr with a nonzero unused rd
-    [InlineData(Opcode.Halt, 0, 0, 0, 1L)]         // halt with a nonzero unused imm
-    [InlineData((Opcode)0x21, 0, 0, 0, 0L)]        // reserved opcode (no subi)
-    [InlineData((Opcode)0xFF, 0, 0, 0, 0L)]        // opcode past the last group
+    [InlineData(Opcode.Add, 16, 0, 0, 0L)]
+    [InlineData(Opcode.Add, 0, -1, 0, 0L)]
+    [InlineData(Opcode.Addi, 1, 0, 0, 40000L)]
+    [InlineData(Opcode.Addi, 1, 0, 0, -32769L)]
+    [InlineData(Opcode.Movz, 1, 4, 0, 0L)]
+    [InlineData(Opcode.Movz, 1, 0, 0, -1L)]
+    [InlineData(Opcode.Sys, 0, 0, 0, 65536L)]
+    [InlineData(Opcode.Beq, 0, 1, 2, 32768L)]
+    [InlineData(Opcode.Jmp, 0, 0, 0, 8388608L)]
+    [InlineData(Opcode.Jr, 1, 14, 0, 0L)]
+    [InlineData(Opcode.Halt, 0, 0, 0, 1L)]
+    [InlineData((Opcode)0x21, 0, 0, 0, 0L)]
+    [InlineData((Opcode)0xFF, 0, 0, 0, 0L)]
     public void Encode_ThrowsWhenFieldDoesNotFit(Opcode opcode, int rd, int rs, int rt, long imm)
     {
         DecodedInstruction instruction = new DecodedInstruction(opcode, rd, rs, rt, imm);
@@ -75,10 +75,9 @@ public class InstructionEncoderTests
         Assert.Throws<ArgumentOutOfRangeException>(() => InstructionEncoder.Encode(instruction));
     }
 
-    /// <summary>
-    /// Builds valid instructions for one table row, with each used field at its smallest
-    /// and largest allowed value and each unused field at 0.
-    /// </summary>
+    // SUMMARY:
+    // Builds valid instructions for one table row, with each used field at its smallest
+    // and largest allowed value and each unused field at 0.
     private static List<DecodedInstruction> EdgeCaseInstructions(OpcodeInfo info)
     {
         Opcode op = info.Opcode;

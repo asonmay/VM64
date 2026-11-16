@@ -1,9 +1,11 @@
 namespace Stack64.Tests.Core;
 
-// Proves the test pipeline works. Delete once real Core tests exist.
+// SUMMARY:
+// Proves the test pipeline works.
 public class SmokeTests
 {
-    /// <summary>Always passes. It only shows that xUnit finds and runs tests.</summary>
+    // SUMMARY:
+    // Always passes. It only shows that xUnit finds and runs tests.
     [Fact]
     public void TestPipelineRuns()
     {

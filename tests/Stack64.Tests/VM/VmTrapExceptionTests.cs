@@ -3,12 +3,13 @@ using Stack64.VM.Traps;
 
 namespace Stack64.Tests.VM;
 
+// SUMMARY:
+// Tests for VmTrapException: its message, its properties, and WithPc.
 public class VmTrapExceptionTests
 {
-    /// <summary>
-    /// Checks that the message names the trap type and shows the known addresses in hex,
-    /// leaving out the ones that are null.
-    /// </summary>
+    // SUMMARY:
+    // Checks that the message names the trap type and shows the known addresses in hex,
+    // leaving out the ones that are null.
     [Theory]
     [InlineData(TrapType.MisalignedAccess, 0x1008UL, 0x2003UL, "MisalignedAccess at pc=0x1008, address=0x2003")]
     [InlineData(TrapType.DivideByZero, 0x1010UL, null, "DivideByZero at pc=0x1010")]
@@ -22,9 +23,8 @@ public class VmTrapExceptionTests
         Assert.Equal(expectedMessage, trap.Message);
     }
 
-    /// <summary>
-    /// Checks that the constructor stores the three values it was given.
-    /// </summary>
+    // SUMMARY:
+    // Checks that the constructor stores the three values it was given.
     [Fact]
     public void Constructor_StoresTypePcAndAddress()
     {
@@ -35,10 +35,9 @@ public class VmTrapExceptionTests
         Assert.Equal(0x2003UL, trap.Address);
     }
 
-    /// <summary>
-    /// Checks that WithPc fills in the Pc on a new trap, keeps the type and address,
-    /// and leaves the original trap unchanged.
-    /// </summary>
+    // SUMMARY:
+    // Checks that WithPc fills in the Pc on a new trap, keeps the type and address,
+    // and leaves the original trap unchanged.
     [Fact]
     public void WithPc_AddsPcAndKeepsTheRest()
     {
