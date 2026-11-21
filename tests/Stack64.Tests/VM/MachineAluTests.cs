@@ -32,6 +32,45 @@ public class MachineAluTests
     }
 
     // SUMMARY:
+    // Checks a three-instruction program end to end: addi r1, r0, 5 then add r2, r1, r1
+    // then halt leaves 10 in r2.
+    [Fact]
+    public void Run_AddiThenAdd_GivesTen()
+    {
+        Machine machine = TestPrograms.Run(
+            TestPrograms.I(Opcode.Addi, rd: 1, rs: 0, imm: 5),
+            TestPrograms.R(Opcode.Add, rd: 2, rs: 1, rt: 1),
+            TestPrograms.Halt());
+
+        Assert.Equal(5UL, machine.GetRegister(1));
+        Assert.Equal(10UL, machine.GetRegister(2));
+        Assert.True(machine.IsHalted);
+        Assert.Equal(0x1008UL, machine.Pc);
+    }
+
+    // SUMMARY:
+    // Checks that nop (addi r0, r0, 0) changes no register and only moves pc.
+    [Fact]
+    public void Nop_ChangesNothingButPc()
+    {
+        Machine machine = TestPrograms.Load(TestPrograms.I(Opcode.Addi, rd: 0, rs: 0, imm: 0));
+        for (int r = 1; r < 16; r++)
+        {
+            machine.SetRegister(r, (ulong)(r * 1000));
+        }
+
+        machine.Step();
+
+        Assert.Equal(0UL, machine.GetRegister(0));
+        for (int r = 1; r < 16; r++)
+        {
+            Assert.Equal((ulong)(r * 1000), machine.GetRegister(r));
+        }
+        Assert.Equal(0x1004UL, machine.Pc);
+        Assert.False(machine.IsHalted);
+    }
+
+    // SUMMARY:
     // Checks that add does rd = rs + rt, leaves the source registers alone, and moves pc
     // to the next instruction.
     [Fact]
