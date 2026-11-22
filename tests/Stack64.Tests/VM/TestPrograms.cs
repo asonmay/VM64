@@ -7,7 +7,7 @@ namespace Stack64.Tests.VM;
 // SUMMARY:
 // Builds small machine-code programs for VM tests, so a test can list instructions by
 // name instead of writing raw hex words. It stands in for the assembler until one exists.
-//   R, I, B, Halt: make one instruction each
+//   R, I, B, J, Halt: make one instruction each
 //   Load:       puts instructions in a new machine without running them
 //   Run:        loads them, runs to halt, and returns the machine
 // A test file can add "using static Stack64.Tests.VM.TestPrograms;" to call these
@@ -39,6 +39,15 @@ public static class TestPrograms
     public static DecodedInstruction B(Opcode opcode, int rs, int rt, long offset)
     {
         return new DecodedInstruction(opcode, 0, rs, rt, offset);
+    }
+
+    // SUMMARY:
+    // Makes a jmp or call instruction: opcode offset (like call 4).
+    // The offset counts instructions from the jump itself, the same way a branch offset
+    // does. For jr and callr, use R with rd and rt as 0, because they take a register.
+    public static DecodedInstruction J(Opcode opcode, long offset)
+    {
+        return new DecodedInstruction(opcode, 0, 0, 0, offset);
     }
 
     // SUMMARY:
