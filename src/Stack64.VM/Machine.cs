@@ -1,5 +1,6 @@
 using System;
 using Stack64.Core;
+using Stack64.VM.IO;
 
 namespace Stack64.VM;
 
@@ -12,10 +13,12 @@ namespace Stack64.VM;
 //   Pc:       the address of the next instruction to run
 //   IsHalted: true once the program has stopped
 //   ExitCode: the value the program exited with
+//   IO:       where system calls send output and read input from
 public partial class Machine
 {
     private ulong[] Registers;
     public Memory Memory { get; }
+    public ISystemIO IO { get; }
     public ulong Pc { get; private set;}
     public bool IsHalted { get; private set;}
     public long ExitCode { get; private set;}
@@ -25,7 +28,9 @@ public partial class Machine
     // (0x1000), the stack pointer (r15) at the top of memory, and every other register 0.
     // Throws ArgumentException if memorySize isn't a multiple of 4 KB, or isn't larger than
     // the null page (which would leave no room for a program).
-    public Machine(int memorySize = MachineConstants.DefaultMemorySize)
+    // io is where system calls print and read. With no io given, the machine uses an empty
+    // BufferedSystemIO, so programs that don't use system calls never need one.
+    public Machine(int memorySize = MachineConstants.DefaultMemorySize, ISystemIO? io = null)
     {
         if(memorySize % MachineConstants.NullPageSize != 0 || memorySize <= MachineConstants.NullPageSize)
         {
@@ -33,6 +38,7 @@ public partial class Machine
         }
         Registers = new ulong[MachineConstants.RegisterCount];
         Memory = new Memory(memorySize);
+        IO = io ?? new BufferedSystemIO();
         Pc = MachineConstants.LoadAddress;
         Registers[MachineConstants.StackPointer] = (ulong)memorySize;
     }

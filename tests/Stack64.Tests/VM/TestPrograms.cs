@@ -1,15 +1,19 @@
 using System.Buffers.Binary;
+using Stack64.Core;
 using Stack64.Core.Isa;
 using Stack64.VM;
+using Stack64.VM.IO;
 
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
 // Builds small machine-code programs for VM tests, so a test can list instructions by
 // name instead of writing raw hex words. It stands in for the assembler until one exists.
-//   R, I, B, J, Halt: make one instruction each
-//   Load:       puts instructions in a new machine without running them
-//   Run:        loads them, runs to halt, and returns the machine
+//   R, I, B, J, Halt, Sys: make one instruction each
+//   Load:        puts instructions (and optionally data bytes) in a new machine without
+//                running them
+//   Run:         loads them, runs to halt, and returns the machine
+//   DataAddress: where data bytes land after the code
 // A test file can add "using static Stack64.Tests.VM.TestPrograms;" to call these
 // without the class name.
 public static class TestPrograms
@@ -58,6 +62,21 @@ public static class TestPrograms
     }
 
     // SUMMARY:
+    // Makes a sys instruction that asks for the given service (like sys 4 to print a string).
+    public static DecodedInstruction Sys(Syscall service)
+    {
+        return new DecodedInstruction(Opcode.Sys, 0, 0, 0, (long)service);
+    }
+
+    // SUMMARY:
+    // Returns the address where data bytes land when they are loaded after this many
+    // instructions: right after the last instruction.
+    public static ulong DataAddress(int instructionCount)
+    {
+        return MachineConstants.LoadAddress + (ulong)(instructionCount * 4);
+    }
+
+    // SUMMARY:
     // Returns a new machine with the instructions loaded at 0x1000 and nothing run yet.
     // Each instruction is encoded to its 32-bit word and written little-endian, 4 bytes
     // apart. Use this when a test needs to set registers first, step one instruction at a
@@ -66,14 +85,26 @@ public static class TestPrograms
     // that doesn't fit.
     public static Machine Load(params DecodedInstruction[] instructions)
     {
-        byte[] program = new byte[instructions.Length * 4];
+        return Load(null, [], instructions);
+    }
+
+    // SUMMARY:
+    // Like Load, but the machine uses io for its system calls and the data bytes are
+    // placed right after the code, at DataAddress(instructions.Length). Use this for
+    // programs that print, read, or need a string in memory. Pass null for io to get the
+    // machine's default.
+    public static Machine Load(ISystemIO? io, byte[] data, params DecodedInstruction[] instructions)
+    {
+        int codeSize = instructions.Length * 4;
+        byte[] program = new byte[codeSize + data.Length];
         for (int i = 0; i < instructions.Length; i++)
         {
             uint word = InstructionEncoder.Encode(instructions[i]);
             BinaryPrimitives.WriteUInt32LittleEndian(program.AsSpan(i * 4), word);
         }
+        data.CopyTo(program, codeSize);
 
-        Machine machine = new Machine(MemorySize);
+        Machine machine = new Machine(MemorySize, io);
         machine.LoadProgram(program);
         return machine;
     }
@@ -85,7 +116,15 @@ public static class TestPrograms
     // broken program is reported as what went wrong instead of as a wrong register value.
     public static Machine Run(params DecodedInstruction[] instructions)
     {
-        Machine machine = Load(instructions);
+        return Run(null, [], instructions);
+    }
+
+    // SUMMARY:
+    // Like Run, but with an io and data bytes after the code, the same way the matching
+    // Load does it.
+    public static Machine Run(ISystemIO? io, byte[] data, params DecodedInstruction[] instructions)
+    {
+        Machine machine = Load(io, data, instructions);
 
         RunResult result = machine.Run(StepLimit);
 
