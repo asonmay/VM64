@@ -316,7 +316,7 @@ If the program doesn't fit between `0x1000` and `memSize`, the VM refuses to loa
 
 ## 9. Assembler Pseudo-Instructions
 
-These are expanded by the assembler. The VM never sees them, and they have no opcodes.
+These are expanded by the assembler. The VM never sees them, and they have no opcodes. The full assembly syntax is in [assembly.md](assembly.md).
 
 | Pseudo | Expands to |
 | --- | --- |
