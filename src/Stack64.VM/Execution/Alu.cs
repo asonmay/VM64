@@ -4,19 +4,12 @@ using Stack64.VM.Traps;
 namespace Stack64.VM.Execution;
 
 // SUMMARY:
-// The arithmetic logic unit: all of the machine's math in one place (see docs/isa.md §5).
-// It reads no machine state and changes nothing, so it can be tested without a Machine.
-// The register and immediate forms of an instruction (add and addi) both use it.
+// The ALU: all of the machine's math, with no state, so it's testable without a Machine.
 public static class Alu
 {
     // SUMMARY:
-    // Returns the result of doing op on a and b. The values are raw 64-bit register
-    // contents, and the op decides whether they are read as signed or unsigned.
-    //   Arithmetic wraps on overflow.
-    //   Shifts use only the low 6 bits of b, so the amount is always 0 to 63.
-    //   Slt and Sltu return 1 or 0.
-    //   long.MinValue / -1 doesn't fit in 64 bits, so Div returns long.MinValue and Rem returns 0.
-    // Throws VmTrapException (DivideByZero, with no Pc) if b is 0 for Div, Divu, Rem, or Remu.
+    // Returns a op b. Arithmetic wraps (including long.MinValue / -1), and shifts use the
+    // low 6 bits of b. Traps with DivideByZero if a division has b = 0.
     public static ulong Compute(AluOp op, ulong a, ulong b)
     {
         bool isDivision = op == AluOp.Div || op == AluOp.Divu || op == AluOp.Rem || op == AluOp.Remu;

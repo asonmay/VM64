@@ -3,12 +3,11 @@ using Stack64.VM.IO;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for BufferedSystemIO on its own, without a machine: that writes collect in Output
-// and that reads walk through the input string and then return -1.
+// Tests for BufferedSystemIO on its own.
 public class BufferedSystemIOTests
 {
     // SUMMARY:
-    // Checks that Output starts empty and each Write adds to the end of it.
+    // Checks that each Write adds to Output.
     [Fact]
     public void Write_AppendsToOutput()
     {
@@ -23,8 +22,7 @@ public class BufferedSystemIOTests
     }
 
     // SUMMARY:
-    // Checks that ReadChar returns each input character in order, then -1, and keeps
-    // returning -1 after that.
+    // Checks that ReadChar returns each character, then -1 forever.
     [Fact]
     public void ReadChar_ReturnsEachCharThenMinusOneForever()
     {
@@ -37,7 +35,7 @@ public class BufferedSystemIOTests
     }
 
     // SUMMARY:
-    // Checks that with no input given, the first ReadChar already returns -1.
+    // Checks that ReadChar returns -1 right away with no input.
     [Fact]
     public void ReadChar_NoInput_ReturnsMinusOne()
     {

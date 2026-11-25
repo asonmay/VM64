@@ -3,12 +3,11 @@ using Stack64.Core.Isa;
 namespace Stack64.Tests.Core;
 
 // SUMMARY:
-// Tests for OpcodeTable: the table and the Opcode enum must agree.
+// Tests that OpcodeTable and the Opcode enum agree.
 public class OpcodeTableTests
 {
     // SUMMARY:
-    // Checks that every opcode has exactly one row, which catches a forgotten row
-    // and a repeated row.
+    // Checks that every opcode has exactly one row.
     [Fact]
     public void All_HasExactlyOneRowForEveryOpcode()
     {
@@ -21,7 +20,7 @@ public class OpcodeTableTests
     }
 
     // SUMMARY:
-    // Checks that IsDefined agrees with the Opcode enum for all 256 possible bytes.
+    // Checks that IsDefined matches the enum for all 256 bytes.
     [Fact]
     public void IsDefined_MatchesEnumForEveryByte()
     {

@@ -9,9 +9,7 @@ namespace Stack64.VM;
 public partial class Machine
 {
     // SUMMARY:
-    // Runs a System group instruction (0x0_): halt or sys.
-    // halt stops the machine by setting IsHalted, and keeps Pc on the halt instruction so
-    // a debugger shows where the program stopped. sys runs the service its imm selects.
+    // Runs halt or sys. halt stops the machine and leaves Pc on the halt.
     private void ExecuteSystem(DecodedInstruction instruction, ref ulong nextPc)
     {
         switch(instruction.Opcode)
@@ -29,10 +27,8 @@ public partial class Machine
     }
 
     // SUMMARY:
-    // Runs the system call whose service number is the instruction's imm (see docs/isa.md §7).
-    // All printing and reading goes through IO, so the machine never touches the console.
-    // Exit stops the machine like halt does, with Pc left on the sys instruction.
-    // Throws VmTrapException (UnknownSyscall, with no address) if the number isn't assigned.
+    // Runs the service that imm selects, using IO for input and output.
+    // Traps with UnknownSyscall if the service number isn't assigned.
     private void ExecuteSyscall(DecodedInstruction instruction, ref ulong nextPc)
     {
         switch((Syscall)instruction.Imm)
@@ -60,10 +56,8 @@ public partial class Machine
     }
 
     // SUMMARY:
-    // Reads length bytes starting at address and returns them as text, one ASCII character
-    // per byte. Every byte is read through Memory, so a bad pointer traps like any load.
-    // The whole string is read before anything is printed, so a string that runs into bad
-    // memory traps without printing part of itself.
+    // Reads length bytes at address as ASCII text. It reads the whole string before
+    // printing, so a bad pointer traps without printing part of it.
     private string ReadString(ulong address, ulong length)
     {
         StringBuilder text = new StringBuilder();

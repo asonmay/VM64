@@ -1,17 +1,8 @@
 namespace Stack64.Core.Isa;
 
 // SUMMARY:
-// Every Stack64 v0.1 instruction, valued by its 8-bit opcode (see docs/isa.md §4).
-// The high hex digit is the group; the low hex digit is the instruction within it.
-// Values are explicit on purpose: the numbers are the spec.
-//   0x0_ System
-//   0x1_ ALU, register-register (R-type)
-//   0x2_ ALU, register-immediate (I-type), plus movz and movk. Each immediate opcode
-//        is its register opcode + 0x10.
-//   0x3_ Memory. Bit 3 = store. For loads, bit 0 = unsigned and bits 1-2 = size.
-//   0x4_ Branches (B-type). Bit 0 flips the condition.
-//   0x5_ Jumps and calls. Bit 0 = also set lr, bit 1 = target from a register.
-// Gaps in the numbering are reserved: 0x21 (no subi), 0x2A-0x2D, and 0x37.
+// Every instruction, valued by its opcode byte (see docs/isa.md §4). The high hex digit
+// is the group and the low digit is the instruction. Missing values are reserved.
 public enum Opcode : byte
 {
     Halt = 0x00,

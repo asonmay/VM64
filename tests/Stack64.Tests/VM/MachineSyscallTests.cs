@@ -9,20 +9,11 @@ using static Stack64.Tests.VM.TestPrograms;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for running sys through the machine (see docs/isa.md §7): exit and its exit code,
-// printing characters, integers, and strings, reading input, and the traps for an unknown
-// service number and a bad string pointer. Each test gives the machine a BufferedSystemIO
-// so it can check exactly what was printed.
+// Tests for running sys through the machine.
 public class MachineSyscallTests
 {
     // SUMMARY:
-    // Checks the whole point of the task: a string stored after the code, printed with
-    // sys 4, comes out as "Hello, World!".
-    //   0x1000  addi r1, r0, 0x1010   (address of the string)
-    //   0x1004  addi r2, r0, 13       (its length)
-    //   0x1008  sys 4
-    //   0x100C  halt
-    //   0x1010  "Hello, World!"
+    // Checks that hello world prints with sys 4.
     [Fact]
     public void Run_HelloWorld_PrintsTheString()
     {
@@ -39,8 +30,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that print integer treats r1 as signed, so negative numbers print with a minus
-    // sign instead of as a huge unsigned value.
+    // Checks that print integer prints signed values.
     [Theory]
     [InlineData(-42L, "-42")]
     [InlineData(0L, "0")]
@@ -59,8 +49,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks print integer at the extremes of a 64-bit signed value, which addi can't make,
-    // so the register is set directly.
+    // Checks that print integer handles the 64-bit extremes.
     [Theory]
     [InlineData(long.MinValue, "-9223372036854775808")]
     [InlineData(long.MaxValue, "9223372036854775807")]
@@ -76,8 +65,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that print char prints only the low 8 bits of r1: 0x141 has 0x41 ('A') in
-    // its low byte.
+    // Checks that print char prints only the low byte.
     [Theory]
     [InlineData(0x41L, "A")]
     [InlineData(0x141L, "A")]
@@ -95,7 +83,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that several system calls in a row add to the same output in order.
+    // Checks that several prints append in order.
     [Fact]
     public void Run_SeveralPrints_AppendInOrder()
     {
@@ -114,8 +102,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that exit stops the run as Halted with r1 as the exit code, that the
-    // instruction after it never runs, and that pc stays on the sys like it does for halt.
+    // Checks that exit halts with r1 as the exit code.
     [Fact]
     public void Run_Exit_HaltsWithExitCode()
     {
@@ -136,7 +123,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that the exit code is read as signed, so exit with r1 = -1 reports -1.
+    // Checks that a negative exit code is reported as negative.
     [Fact]
     public void Run_ExitWithNegativeCode_ReportsNegative()
     {
@@ -150,14 +137,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks read char with input "ab": the first two reads return 'a' and 'b', and the
-    // third returns -1, which is all ones in the register.
-    //   0x1000  sys 3
-    //   0x1004  addi r3, r1, 0
-    //   0x1008  sys 3
-    //   0x100C  addi r4, r1, 0
-    //   0x1010  sys 3
-    //   0x1014  halt
+    // Checks that read char returns each character, then -1.
     [Fact]
     public void Run_ReadChar_ReturnsEachCharThenMinusOne()
     {
@@ -177,8 +157,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks a program that echoes its input: it reads characters and prints each one until
-    // read char returns -1.
+    // Checks a program that echoes its input.
     //   0x1000  addi r2, r0, -1
     //   0x1004  loop: sys 3
     //   0x1008  beq r1, r2, done
@@ -202,9 +181,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that a service number with nothing assigned throws an UnknownSyscall trap with
-    // pc on the sys and no address. 5 is the first unassigned number, and 16 is in the
-    // range the spec sets aside for display calls later.
+    // Checks that an unassigned service number traps.
     [Theory]
     [InlineData(5L)]
     [InlineData(16L)]
@@ -224,8 +201,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that print string with a pointer into the null page traps with NullAccess,
-    // because the bytes are read through Memory like any load, and prints nothing.
+    // Checks that print string with a null pointer traps and prints nothing.
     [Fact]
     public void PrintString_PointerInNullPage_TrapsAndPrintsNothing()
     {
@@ -243,9 +219,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks a string that starts inside memory but runs past the end. It traps with
-    // OutOfBounds at the first byte outside memory, and nothing is printed, not even the
-    // bytes that were inside.
+    // Checks that a string running past memory traps and prints nothing.
     [Fact]
     public void PrintString_RunsPastEndOfMemory_TrapsAndPrintsNothing()
     {
@@ -262,7 +236,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that print string with a length of 0 prints nothing and doesn't trap.
+    // Checks that print string with length 0 prints nothing.
     [Fact]
     public void PrintString_LengthZero_PrintsNothing()
     {
@@ -278,8 +252,7 @@ public class MachineSyscallTests
     }
 
     // SUMMARY:
-    // Checks that a machine made without an io still runs system calls, using its default
-    // BufferedSystemIO, so programs that print work in tests that don't care about output.
+    // Checks that a machine without an io uses a BufferedSystemIO.
     [Fact]
     public void Machine_WithoutIo_UsesBufferedDefault()
     {

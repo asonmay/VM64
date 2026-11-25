@@ -5,9 +5,7 @@ namespace Stack64.VM;
 public partial class Machine
 {
     // SUMMARY:
-    // Runs an AluR group instruction (0x1_): math or logic on two registers, like add or sub.
-    // Does rd = rs op rt, where the ALU operation is the low hex digit of the opcode.
-    // A divide by zero throws a VmTrapException from the ALU.
+    // Runs a register-register ALU instruction: rd = rs op rt.
     private void ExecuteAluR(DecodedInstruction instruction, ref ulong nextPc)
     {
         AluOp op = (AluOp)((byte)instruction.Opcode & 0xF);
@@ -19,12 +17,8 @@ public partial class Machine
     }
 
     // SUMMARY:
-    // Runs an AluI group instruction (0x2_): math or logic on a register and an immediate,
-    // like addi, plus movz and movk.
-    // Does rd = rs op imm, using the same ALU operations as the register forms. The
-    // immediate was already sign-extended by the decoder, and the cast keeps its bits.
-    // movz and movk are in this group but are not ALU operations, so they are handed to
-    // their own methods first.
+    // Runs a register-immediate ALU instruction: rd = rs op imm.
+    // movz and movk are in this group too, so they are handed to their own methods.
     private void ExecuteAluI(DecodedInstruction instruction, ref ulong nextPc)
     {
         if(instruction.Opcode == Opcode.Movz)
@@ -47,9 +41,7 @@ public partial class Machine
     }
 
     // SUMMARY:
-    // Runs movz: sets rd to the 16-bit immediate shifted into place, with every other bit 0.
-    // For this instruction Rs is the shift field (0 to 3), not a register.
-    // The shift is the field times 16, so the immediate lands in bits 0, 16, 32, or 48.
+    // Runs movz: sets rd to imm shifted into place, with every other bit 0.
     private void ExecuteMovz(DecodedInstruction instruction)
     {
         int shift = instruction.Rs * 16;
@@ -59,9 +51,7 @@ public partial class Machine
     }
 
     // SUMMARY:
-    // Runs movk: replaces one 16-bit piece of rd with the immediate and keeps the other bits.
-    // For this instruction Rs is the shift field (0 to 3), not a register.
-    // It clears the 16 bits at the shift with a mask, then ORs the immediate in there.
+    // Runs movk: replaces one 16-bit piece of rd with imm and keeps the rest.
     private void ExecuteMovk(DecodedInstruction instruction)
     {
         int shift = instruction.Rs * 16;

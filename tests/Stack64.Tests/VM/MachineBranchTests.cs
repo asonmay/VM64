@@ -6,18 +6,11 @@ using static Stack64.Tests.VM.TestPrograms;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for running branch instructions (0x4_) through the machine: each of the six
-// conditions taken and not taken, signed against unsigned, where the target lands
-// (forward, backward, and on the branch itself), and what happens when a branch goes
-// somewhere no instruction can be fetched from.
+// Tests for running branch instructions through the machine.
 public class MachineBranchTests
 {
     // SUMMARY:
-    // Checks whether each branch is taken for a pair of values. The branch sits at 0x1000
-    // with an offset of 3, so pc ends at 0x100C if it is taken and 0x1004 if it is not.
-    // The rows cover equal values, both orders, -1 against 1 (where signed and unsigned
-    // disagree), the signed extremes, and values that differ only above bit 31 (to catch
-    // comparing just the low 32 bits).
+    // Checks that each branch is taken only when its comparison holds.
     [Theory]
     [InlineData(Opcode.Beq, 5UL, 5UL, true)]
     [InlineData(Opcode.Beq, 5UL, 6UL, false)]
@@ -63,7 +56,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that a branch changes no register, whether it is taken or not.
+    // Checks that a branch changes no registers.
     [Theory]
     [InlineData(Opcode.Beq)]
     [InlineData(Opcode.Bne)]
@@ -85,8 +78,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that comparing against r0 works, which is how beqz and bnez are built:
-    // beq rs, r0 is taken when rs is 0, and bne rs, r0 is taken when it is not.
+    // Checks that branching against r0 tests for zero.
     [Theory]
     [InlineData(Opcode.Beq, 0UL, true)]
     [InlineData(Opcode.Beq, 9UL, false)]
@@ -104,8 +96,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that a taken forward branch skips the instructions between it and its target:
-    // the addi that would put 99 in r1 never runs.
+    // Checks that a taken forward branch skips instructions.
     [Fact]
     public void Run_TakenForwardBranch_SkipsInstruction()
     {
@@ -120,8 +111,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that a branch which is not taken falls through to the next instruction:
-    // the addi after it runs.
+    // Checks that a branch that isn't taken falls through.
     [Fact]
     public void Run_NotTakenBranch_FallsThrough()
     {
@@ -135,8 +125,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks a backward branch with a loop that adds 5 + 4 + 3 + 2 + 1. The bne at the
-    // bottom goes back two instructions until the counter reaches 0.
+    // Checks a backward-branch loop that sums 5 down to 1.
     [Fact]
     public void Run_BackwardBranchLoop_SumsToFifteen()
     {
@@ -157,9 +146,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks a loop that counts up with a signed compare: it runs while r1 < 3, starting
-    // from -2, so the body runs 5 times. An unsigned compare would stop at once, because
-    // -2 is a huge unsigned number.
+    // Checks a loop that relies on a signed comparison.
     [Fact]
     public void Run_LoopWithSignedCompare_CountsFromNegative()
     {
@@ -176,9 +163,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that the offset is measured from the branch's own address, not from the
-    // instruction after it. The branch is at 0x1004 with an offset of 2, so it lands on
-    // 0x100C. Measuring from the next instruction would give 0x1010.
+    // Checks that the offset is measured from the branch itself.
     [Fact]
     public void TakenBranch_TargetIsRelativeToTheBranchItself()
     {
@@ -193,7 +178,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that an offset of -1 goes to the instruction just before the branch.
+    // Checks that an offset of -1 goes to the previous instruction.
     [Fact]
     public void TakenBranch_WithOffsetMinusOne_GoesToPreviousInstruction()
     {
@@ -208,8 +193,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that an offset of 0 branches to the branch itself, so the program loops
-    // forever and Run stops at the step limit with pc still on the branch.
+    // Checks that branching to itself loops until the step limit.
     [Fact]
     public void Run_BranchToItself_HitsStepLimit()
     {
@@ -224,7 +208,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks that a not-taken branch ignores its offset, even one that would leave memory.
+    // Checks that a branch that isn't taken ignores its offset.
     [Fact]
     public void NotTakenBranch_IgnoresItsOffset()
     {
@@ -236,9 +220,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks a branch into the null page. The branch itself succeeds and moves pc to
-    // address 0. The trap comes on the next step, when the fetch fails, and it is a
-    // NullFetch whose pc is the bad target.
+    // Checks that a branch into the null page traps on the next fetch.
     [Fact]
     public void BranchIntoNullPage_TrapsOnTheNextFetch()
     {
@@ -254,8 +236,7 @@ public class MachineBranchTests
     }
 
     // SUMMARY:
-    // Checks a branch past the end of memory. Like the null page case, the branch
-    // succeeds and the next fetch traps, this time with OutOfBounds.
+    // Checks that a branch past the end of memory traps on the next fetch.
     [Fact]
     public void BranchPastEndOfMemory_TrapsOnTheNextFetch()
     {

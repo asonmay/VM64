@@ -3,15 +3,11 @@ using Stack64.Core.Isa;
 namespace Stack64.Tests.Core;
 
 // SUMMARY:
-// Tests for InstructionEncoder: known words from the spec, an encode-then-decode
-// round trip for every opcode, and values that must be refused.
+// Tests for InstructionEncoder.
 public class InstructionEncoderTests
 {
     // SUMMARY:
-    // Checks that instructions encode to the exact word the spec gives. The expected words
-    // were worked out by hand from the formats in docs/isa.md, so this catches an encoder
-    // and decoder that are wrong in the same way.
-    // Columns: opcode, rd, rs, rt, imm, expected word.
+    // Checks that instructions encode to the hand-computed words from the spec.
     [Theory]
     [InlineData(Opcode.Halt, 0, 0, 0, 0L, 0x00000000u)]
     [InlineData(Opcode.Sys, 0, 0, 0, 1L, 0x01000001u)]
@@ -32,9 +28,7 @@ public class InstructionEncoderTests
     }
 
     // SUMMARY:
-    // Checks that encoding and then decoding gives back the same instruction, for every
-    // row in the opcode table, using the smallest and largest values each field allows.
-    // A new opcode is covered automatically once it has a row.
+    // Checks that encoding then decoding gives back the same instruction for every opcode.
     [Fact]
     public void Encode_ThenDecode_GivesBackSameInstruction()
     {
@@ -51,9 +45,7 @@ public class InstructionEncoderTests
     }
 
     // SUMMARY:
-    // Checks that a value that doesn't fit its field, or an opcode that isn't in the table,
-    // throws instead of producing a wrong word.
-    // Columns: opcode, rd, rs, rt, imm.
+    // Checks that a field that doesn't fit, or an unknown opcode, throws.
     [Theory]
     [InlineData(Opcode.Add, 16, 0, 0, 0L)]
     [InlineData(Opcode.Add, 0, -1, 0, 0L)]
@@ -76,8 +68,7 @@ public class InstructionEncoderTests
     }
 
     // SUMMARY:
-    // Builds valid instructions for one table row, with each used field at its smallest
-    // and largest allowed value and each unused field at 0.
+    // Builds valid instructions for one row, with each field at its smallest and largest value.
     private static List<DecodedInstruction> EdgeCaseInstructions(OpcodeInfo info)
     {
         Opcode op = info.Opcode;

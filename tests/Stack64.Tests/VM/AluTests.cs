@@ -5,14 +5,11 @@ using Stack64.VM.Traps;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for Alu.Compute: wrapping arithmetic, shifts, signed and unsigned compares,
-// division, and the divide-by-zero trap.
+// Tests for Alu.Compute.
 public class AluTests
 {
     // SUMMARY:
-    // Checks that Compute returns the expected result. The values are written as signed
-    // longs so negative numbers are easy to read, then cast to the ulong bits the ALU takes
-    // (so -1 means all 64 bits set, which is also ulong.MaxValue).
+    // Checks that each operation gives the expected result.
     [Theory]
     [InlineData(AluOp.Add, 2L, 3L, 5L)]
     [InlineData(AluOp.Add, -1L, 1L, 0L)]
@@ -41,7 +38,7 @@ public class AluTests
     }
 
     // SUMMARY:
-    // Checks that dividing by zero throws a DivideByZero trap with no pc and no address.
+    // Checks that dividing by zero traps.
     [Theory]
     [InlineData(AluOp.Div)]
     [InlineData(AluOp.Divu)]

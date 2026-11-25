@@ -3,13 +3,11 @@ using Stack64.Core.Isa;
 namespace Stack64.Tests.Core;
 
 // SUMMARY:
-// Tests for InstructionDecoder: legal words decode to the right fields, and illegal words are rejected.
+// Tests for InstructionDecoder.
 public class InstructionDecoderTests
 {
     // SUMMARY:
-    // Checks that legal words decode to the right opcode and fields. The words were
-    // worked out by hand from the formats in docs/isa.md.
-    // Columns: word, opcode, rd, rs, rt, imm.
+    // Checks that legal words decode to the right fields.
     [Theory]
     [InlineData(0x00000000u, Opcode.Halt, 0, 0, 0, 0L)]
     [InlineData(0x10123000u, Opcode.Add, 1, 2, 3, 0L)]
@@ -39,8 +37,7 @@ public class InstructionDecoderTests
     }
 
     // SUMMARY:
-    // Checks that illegal words are rejected: reserved opcodes, nonzero unused fields,
-    // and a movz shift above 3.
+    // Checks that illegal words are rejected.
     [Theory]
     [InlineData(0x21000000u)]
     [InlineData(0xFF000000u)]

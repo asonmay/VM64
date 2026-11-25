@@ -6,16 +6,14 @@ using Stack64.VM.Traps;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for Machine.Step and Machine.Run: halting, the illegal-instruction trap,
-// the step limit, and stepping a machine that has already halted.
+// Tests for Machine.Step and Machine.Run.
 public class MachineRunTests
 {
     private const int TestSize = 0x4000;
     private const uint IllegalWord = 0x21000000;
 
     // SUMMARY:
-    // Checks that an empty program (memory is all zeros, and 0x00 is halt) halts after
-    // one step, with pc still on the halt at 0x1000.
+    // Checks that an empty program halts after one step.
     [Fact]
     public void Run_EmptyProgram_HaltsAfterOneStep()
     {
@@ -31,8 +29,7 @@ public class MachineRunTests
     }
 
     // SUMMARY:
-    // Checks that a program which halts on its last allowed step is reported as Halted,
-    // not StepLimit.
+    // Checks that halting on the last allowed step counts as Halted.
     [Fact]
     public void Run_HaltOnLastAllowedStep_IsHalted()
     {
@@ -44,9 +41,7 @@ public class MachineRunTests
     }
 
     // SUMMARY:
-    // Checks that a reserved opcode (0x21) stops the run with an IllegalInstruction trap
-    // that carries the pc, that the trapped instruction isn't counted as a step, and that
-    // pc still points at it.
+    // Checks that an illegal instruction stops the run as Trapped.
     [Fact]
     public void Run_IllegalInstruction_Traps()
     {
@@ -67,7 +62,7 @@ public class MachineRunTests
     }
 
     // SUMMARY:
-    // Checks that a run with no steps allowed stops with StepLimit before running anything.
+    // Checks that a run with 0 steps allowed stops at the step limit.
     [Fact]
     public void Run_ZeroMaxSteps_IsStepLimit()
     {
@@ -81,8 +76,7 @@ public class MachineRunTests
     }
 
     // SUMMARY:
-    // Checks that Step throws the trap itself (Run is what turns it into a result),
-    // with the pc filled in.
+    // Checks that Step throws the trap with pc set.
     [Fact]
     public void Step_IllegalInstruction_ThrowsTrapWithPc()
     {
@@ -98,8 +92,7 @@ public class MachineRunTests
     }
 
     // SUMMARY:
-    // Checks that stepping a machine that has already halted throws
-    // InvalidOperationException and leaves pc where it was.
+    // Checks that stepping a halted machine throws.
     [Fact]
     public void Step_AfterHalt_Throws()
     {

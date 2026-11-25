@@ -5,7 +5,7 @@ namespace Stack64.Tests.Core;
 public class SmokeTests
 {
     // SUMMARY:
-    // Always passes. It only shows that xUnit finds and runs tests.
+    // Always passes.
     [Fact]
     public void TestPipelineRuns()
     {

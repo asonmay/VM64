@@ -1,5 +1,6 @@
 using System;
 
+using Stack64.Core;
 using Stack64.Core.Isa;
 using Stack64.VM.Traps;
 
@@ -8,13 +9,9 @@ namespace Stack64.VM;
 public partial class Machine
 {
     // SUMMARY:
-    // Runs exactly one instruction: fetches the word at Pc, decodes it, hands it to the
-    // execute method for its opcode group, then moves Pc to the next instruction.
-    // nextPc starts as Pc + 4 and Pc only changes on the last line, so branches and jumps
-    // can replace nextPc while Pc still means "the instruction running now".
-    // Throws VmTrapException, with Pc filled in, if the instruction traps (see docs/isa.md §6).
-    // Pc is left pointing at the instruction that trapped.
-    // After halt, Pc stays on the halt instruction.
+    // Runs one instruction: fetch, decode, execute, then move Pc to nextPc. Jumps change
+    // nextPc while Pc still points at the running instruction.
+    // A trap is rethrown with its Pc set, and Pc stays on the instruction that trapped.
     // Throws InvalidOperationException if the machine has already halted.
     public void Step()
     {
@@ -23,7 +20,7 @@ public partial class Machine
             throw new InvalidOperationException("Machine is halted, cannot step.");
         }
 
-        ulong nextPc = Pc + 4;
+        ulong nextPc = Pc + MachineConstants.InstructionSize;
         try
         {
             uint word = Memory.FetchInstruction(Pc);
@@ -33,7 +30,7 @@ public partial class Machine
                 throw new VmTrapException(TrapType.IllegalInstruction, null, null);
             }
 
-            OpcodeGroup opcodeGroup = OpcodeExtensions.GetGroup(instruction.Opcode);
+            OpcodeGroup opcodeGroup = instruction.Opcode.GetGroup();
             switch(opcodeGroup)
             {
                 case OpcodeGroup.AluR:
@@ -67,11 +64,8 @@ public partial class Machine
     }
 
     // SUMMARY:
-    // Runs instructions until the program halts, traps, or has run maxSteps instructions,
-    // and returns what happened instead of throwing. The step limit keeps a program with an
-    // infinite loop from running forever.
-    // Steps in the result counts the instructions that finished, so one that trapped is
-    // not counted. Only VmTrapException is caught, so a bug in the VM itself still throws.
+    // Runs until the program halts, traps, or reaches maxSteps, and returns what happened
+    // instead of throwing. Only traps are caught, so VM bugs still throw.
     public RunResult Run(long maxSteps)
     {
         long steps = 0;

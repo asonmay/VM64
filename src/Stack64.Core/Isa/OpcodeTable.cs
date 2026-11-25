@@ -3,11 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace Stack64.Core.Isa;
 
 // SUMMARY:
-// The single list of facts about every Stack64 v0.1 instruction (see docs/isa.md §4).
-// The assembler, the disassembler, and the VM's illegal-opcode check all read from here.
-// To add an instruction: add it to Opcode, then add one row to All.
-// All holds every instruction in spec order. The two private dictionaries are filled
-// from All, so they can never disagree with it.
+// The one table of every instruction, shared by the VM, assembler, and disassembler.
+// To add an instruction, add it to Opcode and add a row to All.
 public static class OpcodeTable
 {
     public static IReadOnlyList<OpcodeInfo> All { get; } = Array.AsReadOnly(new OpcodeInfo[]
@@ -72,8 +69,7 @@ public static class OpcodeTable
     private static readonly Dictionary<string, OpcodeInfo> ByMnemonic = new(StringComparer.OrdinalIgnoreCase);
 
     // SUMMARY:
-    // Fills both dictionaries from All. Runs once, the first time the table is used,
-    // and throws if two rows share an opcode or a mnemonic.
+    // Builds the lookups from All. Throws if two rows share an opcode or a mnemonic.
     static OpcodeTable()
     {
         foreach (OpcodeInfo info in All)
@@ -84,21 +80,21 @@ public static class OpcodeTable
     }
 
     // SUMMARY:
-    // Looks up an instruction by opcode. Returns false if there is no row for it.
+    // Finds an instruction by opcode.
     public static bool TryGet(Opcode op, [NotNullWhen(true)] out OpcodeInfo? info)
     {
         return ByOpcode.TryGetValue(op, out info);
     }
 
     // SUMMARY:
-    // Looks up an instruction by name, ignoring case ("addi" and "ADDI" both work).
+    // Finds an instruction by mnemonic, ignoring case.
     public static bool TryGetByMnemonic(string mnemonic, [NotNullWhen(true)] out OpcodeInfo? info)
     {
         return ByMnemonic.TryGetValue(mnemonic, out info);
     }
 
     // SUMMARY:
-    // True if this raw byte is a real opcode. False means it is reserved (illegal instruction).
+    // True if the byte is a real opcode rather than a reserved one.
     public static bool IsDefined(byte rawOpcode)
     {
         return ByOpcode.ContainsKey((Opcode)rawOpcode);

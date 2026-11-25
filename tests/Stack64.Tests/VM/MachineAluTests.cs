@@ -6,17 +6,14 @@ using Stack64.VM.Traps;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for running ALU instructions through Machine.Step: the register forms (0x1_),
-// the immediate forms (0x2_), movz, movk, writes to r0, and the divide-by-zero trap.
-// The math itself is covered by AluTests. These check that the machine reads the right
-// fields, writes the right register, and moves pc.
+// Tests for running ALU instructions, movz, and movk through the machine.
 public class MachineAluTests
 {
     private const int TestSize = 0x4000;
     private const ulong AllOnes = 0xFFFFFFFFFFFFFFFFUL;
 
     // SUMMARY:
-    // Makes a machine with the given instructions encoded and loaded at 0x1000.
+    // Makes a machine with the instructions loaded.
     private static Machine MachineWith(params DecodedInstruction[] instructions)
     {
         byte[] program = new byte[instructions.Length * 4];
@@ -32,8 +29,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks a three-instruction program end to end: addi r1, r0, 5 then add r2, r1, r1
-    // then halt leaves 10 in r2.
+    // Checks that addi then add gives 10.
     [Fact]
     public void Run_AddiThenAdd_GivesTen()
     {
@@ -49,7 +45,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that nop (addi r0, r0, 0) changes no register and only moves pc.
+    // Checks that nop only moves pc.
     [Fact]
     public void Nop_ChangesNothingButPc()
     {
@@ -71,8 +67,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that add does rd = rs + rt, leaves the source registers alone, and moves pc
-    // to the next instruction.
+    // Checks that add puts rs + rt in rd and moves pc.
     [Fact]
     public void Add_PutsSumInRd_AndAdvancesPc()
     {
@@ -89,9 +84,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that each register-form opcode runs its own ALU operation with rs as the
-    // left value and rt as the right value. The values are picked so swapping the two,
-    // or running a neighboring operation, gives a different answer.
+    // Checks that each register-form opcode runs its own operation.
     [Theory]
     [InlineData(Opcode.Add, 7UL, 3UL, 10UL)]
     [InlineData(Opcode.Sub, 7UL, 3UL, 4UL)]
@@ -121,7 +114,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that rd can be the same register as a source: add r1, r1, r1 doubles r1.
+    // Checks that rd can also be a source register.
     [Fact]
     public void Add_WithRdSameAsSources_UsesOldValue()
     {
@@ -134,8 +127,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that addi with a negative immediate subtracts, which proves the immediate
-    // is sign-extended to 64 bits.
+    // Checks that addi sign-extends a negative immediate.
     [Fact]
     public void Addi_WithNegativeImmediate_Subtracts()
     {
@@ -149,8 +141,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that addi from r0 loads the immediate, the way li does for small values,
-    // and that a negative one fills the upper bits with 1s.
+    // Checks that addi from r0 loads a sign-extended immediate.
     [Theory]
     [InlineData(5L, 5UL)]
     [InlineData(32767L, 32767UL)]
@@ -166,10 +157,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that each immediate-form opcode runs its own ALU operation with rs as the
-    // left value and the sign-extended immediate as the right value. andi with -1 keeps
-    // every bit, xori with -1 flips every bit, and sltiu compares against the
-    // sign-extended immediate as an unsigned number.
+    // Checks that each immediate-form opcode runs its own operation.
     [Theory]
     [InlineData(Opcode.Addi, 7UL, 3L, 10UL)]
     [InlineData(Opcode.Andi, 0x123456789ABCDEF0UL, -1L, 0x123456789ABCDEF0UL)]
@@ -196,7 +184,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that an instruction whose rd is r0 still runs and moves pc, but r0 stays 0.
+    // Checks that writes to r0 are ignored.
     [Theory]
     [InlineData(Opcode.Add)]
     [InlineData(Opcode.Addi)]
@@ -217,8 +205,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that movz puts the immediate at each of the four shift positions and zeroes
-    // every other bit, even when the register held all 1s before.
+    // Checks that movz places the immediate and clears every other bit.
     [Theory]
     [InlineData(0, 0x000000000000ABCDUL)]
     [InlineData(1, 0x00000000ABCD0000UL)]
@@ -236,7 +223,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that movz treats its immediate as unsigned: 0xFFFF loads as 65535, not -1.
+    // Checks that movz doesn't sign-extend its immediate.
     [Fact]
     public void Movz_ImmediateIsNotSignExtended()
     {
@@ -248,8 +235,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that movz does not read the register whose number matches the shift field.
-    // The shift field is 1 here, and r1 holds a value that must not affect the result.
+    // Checks that movz doesn't read the shift field as a register.
     [Fact]
     public void Movz_ShiftFieldIsNotReadAsARegister()
     {
@@ -263,8 +249,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that movk replaces only the 16 bits at its shift position. Starting from all
-    // 1s, only that piece changes.
+    // Checks that movk replaces only its 16 bits.
     [Theory]
     [InlineData(0, 0xFFFFFFFFFFFF1234UL)]
     [InlineData(1, 0xFFFFFFFF1234FFFFUL)]
@@ -282,7 +267,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that movk with an immediate of 0 clears its 16 bits and keeps the rest.
+    // Checks that movk with 0 clears only its 16 bits.
     [Fact]
     public void Movk_WithZeroImmediate_ClearsItsSixteenBits()
     {
@@ -295,8 +280,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that one movz followed by three movk builds a full 64-bit constant, which
-    // is how the li pseudo-instruction loads large values.
+    // Checks that movz plus three movk builds a 64-bit constant.
     [Fact]
     public void MovzThenThreeMovk_BuildsFull64BitConstant()
     {
@@ -315,8 +299,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that a small program runs its instructions in order, each one seeing the
-    // results of the ones before it: (5 + 7) * 4 - 6 = 42.
+    // Checks that a small program computes (5 + 7) * 4 - 6 = 42.
     [Fact]
     public void Run_SmallProgram_ComputesExpectedResult()
     {
@@ -335,8 +318,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that dividing by zero through Step throws a DivideByZero trap with the pc
-    // of the instruction, leaves pc on it, and does not change rd.
+    // Checks that dividing by zero traps with pc set and leaves rd alone.
     [Theory]
     [InlineData(Opcode.Div)]
     [InlineData(Opcode.Divu)]
@@ -360,8 +342,7 @@ public class MachineAluTests
     }
 
     // SUMMARY:
-    // Checks that Run reports a divide by zero as a Trapped result, counting only the
-    // instructions that finished before it.
+    // Checks that Run reports a divide by zero as Trapped.
     [Fact]
     public void Run_DivideByZero_StopsWithTrap()
     {

@@ -4,12 +4,11 @@ using Stack64.VM.Traps;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for VmTrapException: its message, its properties, and WithPc.
+// Tests for VmTrapException.
 public class VmTrapExceptionTests
 {
     // SUMMARY:
-    // Checks that the message names the trap type and shows the known addresses in hex,
-    // leaving out the ones that are null.
+    // Checks that the message shows the type and the known addresses in hex.
     [Theory]
     [InlineData(TrapType.MisalignedAccess, 0x1008UL, 0x2003UL, "MisalignedAccess at pc=0x1008, address=0x2003")]
     [InlineData(TrapType.DivideByZero, 0x1010UL, null, "DivideByZero at pc=0x1010")]
@@ -24,7 +23,7 @@ public class VmTrapExceptionTests
     }
 
     // SUMMARY:
-    // Checks that the constructor stores the three values it was given.
+    // Checks that the constructor stores its values.
     [Fact]
     public void Constructor_StoresTypePcAndAddress()
     {
@@ -36,8 +35,7 @@ public class VmTrapExceptionTests
     }
 
     // SUMMARY:
-    // Checks that WithPc fills in the Pc on a new trap, keeps the type and address,
-    // and leaves the original trap unchanged.
+    // Checks that WithPc sets the Pc and leaves the original alone.
     [Fact]
     public void WithPc_AddsPcAndKeepsTheRest()
     {

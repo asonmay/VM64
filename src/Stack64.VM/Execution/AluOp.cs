@@ -3,16 +3,8 @@ using System;
 namespace Stack64.VM.Execution;
 
 // SUMMARY:
-// The operations the ALU can do. Each value is the low hex digit of the opcode, which is
-// the same for the register form and the immediate form (add is 0x10, addi is 0x20, and
-// both are Add = 0x0). The numbers must match the opcode map in docs/isa.md §4, so don't
-// renumber them.
-//   Add, Sub, Mul:  arithmetic that wraps on overflow
-//   And, Or, Xor:   bitwise logic
-//   Sll, Srl, Sra:  shift left, shift right filling with 0s, shift right copying the sign bit
-//   Slt, Sltu:      1 if a is less than b, else 0 (signed, unsigned)
-//   Div, Divu:      division (signed, unsigned)
-//   Rem, Remu:      remainder (signed, unsigned)
+// The ALU operations, numbered by the low hex digit of their opcode, so add (0x10) and
+// addi (0x20) are both Add.
 public enum AluOp : byte
 {
     Add = 0x0,

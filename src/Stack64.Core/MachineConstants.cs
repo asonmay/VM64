@@ -3,9 +3,7 @@ using System;
 namespace Stack64.Core;
 
 // SUMMARY:
-// The fixed numbers of the Stack64 machine, from docs/isa.md and docs/calling-convention.md:
-// instruction size in bytes, register count, memory layout (null page, load address,
-// default size), stack alignment, and which registers are the link register and stack pointer.
+// The machine's fixed numbers: sizes, memory layout, and special register numbers.
 public static class MachineConstants
 {
     public const int InstructionSize = 4;

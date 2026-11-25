@@ -4,15 +4,13 @@ using Stack64.VM;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for Machine: the startup state, the register rules (r0 is always 0),
-// program loading, and which memory sizes are accepted.
+// Tests for Machine's startup state, registers, and program loading.
 public class MachineTests
 {
     private const int TestSize = 0x4000;
 
     // SUMMARY:
-    // Checks the startup state from docs/isa.md §8: pc at 0x1000, the stack pointer (r15)
-    // at the top of memory, every other register 0, and not halted.
+    // Checks the startup state.
     [Fact]
     public void NewMachine_HasStartupState()
     {
@@ -30,8 +28,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that a machine made with no arguments gets the default memory size (1 MiB),
-    // with the stack pointer at the top of it.
+    // Checks that the default memory size is 1 MiB.
     [Fact]
     public void NewMachine_UsesDefaultMemorySize()
     {
@@ -42,8 +39,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that a value written to registers 1 to 15 reads back unchanged, and that
-    // writing one register doesn't change another.
+    // Checks that registers 1 to 15 read back what was written.
     [Fact]
     public void SetRegister_ThenGetRegister_GivesBackSameValue()
     {
@@ -61,7 +57,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks the r0 rule: a write to register 0 is ignored and it still reads as 0.
+    // Checks that writes to r0 are ignored.
     [Fact]
     public void SetRegister_OnRegisterZero_IsIgnored()
     {
@@ -74,8 +70,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that a register number outside 0 to 15 throws for both reading and writing,
-    // instead of being ignored.
+    // Checks that a bad register number throws.
     [Theory]
     [InlineData(-1)]
     [InlineData(16)]
@@ -89,8 +84,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that LoadProgram puts the program's bytes at 0x1000, in order, and doesn't
-    // change pc or the registers.
+    // Checks that LoadProgram copies the program to 0x1000.
     [Fact]
     public void LoadProgram_CopiesBytesToLoadAddress()
     {
@@ -106,8 +100,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that a program which exactly fills the space from 0x1000 to the end of
-    // memory loads, and its last byte lands on the last byte of memory.
+    // Checks that a program that exactly fits loads.
     [Fact]
     public void LoadProgram_AcceptsProgramThatExactlyFits()
     {
@@ -121,8 +114,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that a program too large for the space after 0x1000 throws ArgumentException
-    // and not a trap: one byte too many, as large as all of memory, and larger than memory.
+    // Checks that a program that doesn't fit throws ArgumentException.
     [Theory]
     [InlineData(TestSize - 0x1000 + 1)]
     [InlineData(TestSize)]
@@ -136,7 +128,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that a memory size which isn't a multiple of 4 KB (4096) is refused.
+    // Checks that a memory size that isn't a multiple of 4 KB is refused.
     [Theory]
     [InlineData(100)]
     [InlineData(4097)]
@@ -147,8 +139,7 @@ public class MachineTests
     }
 
     // SUMMARY:
-    // Checks that a memory size no larger than the null page is refused, because it leaves
-    // no room for a program after 0x1000.
+    // Checks that a memory size no larger than the null page is refused.
     [Theory]
     [InlineData(0)]
     [InlineData(0x1000)]

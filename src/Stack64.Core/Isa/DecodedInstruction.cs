@@ -3,13 +3,9 @@ using System;
 namespace Stack64.Core.Isa;
 
 // SUMMARY:
-// One instruction split into its fields. The decoder produces it, the encoder packs it
-// back into a word, and the VM executes it. It is a struct so decoding allocates nothing.
-// Fields the instruction's format doesn't use are 0.
-//   Opcode: which instruction it is
-//   Rd, Rs, Rt: register numbers, 0 to 15. For movz and movk, Rs is the shift (0 to 3).
-//   Imm: the immediate, or the branch or jump offset counted in instructions
-public struct DecodedInstruction
+// One instruction split into its fields. Fields its format doesn't use are 0.
+// For movz/movk, Rs holds the shift. For branches and jumps, Imm is the offset in instructions.
+public readonly struct DecodedInstruction
 {
     public Opcode Opcode { get; }
     public int Rd { get; }
@@ -18,7 +14,7 @@ public struct DecodedInstruction
     public long Imm { get; }
 
     // SUMMARY:
-    // Creates a decoded instruction. Fields the instruction's format doesn't use should be 0.
+    // Creates an instruction from its fields.
     public DecodedInstruction(Opcode opcode, int rd, int rs, int rt, long imm)
     {
         Opcode = opcode;

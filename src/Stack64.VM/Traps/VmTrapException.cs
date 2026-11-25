@@ -3,16 +3,8 @@ using Stack64.Core.Isa;
 namespace Stack64.VM.Traps;
 
 // SUMMARY:
-// Thrown when the machine can't finish an instruction (see docs/isa.md §6).
-// It is the only exception the VM throws on purpose, so the run loop catches this type
-// and nothing broader. The facts are kept as separate properties so a later OS trap
-// handler can read them.
-// The code that detects a trap often doesn't know which instruction is running (Memory
-// only sees an address), so it throws with no Pc, and Machine.Step catches the trap and
-// rethrows it with WithPc.
-//   Type:    which kind of trap happened
-//   Pc:      the address of the instruction that trapped, or null if it isn't known yet
-//   Address: the memory address involved, or null if the trap has none (like a divide by zero)
+// Thrown when an instruction traps (see docs/isa.md §6). Code that doesn't know the Pc
+// throws without it, and Machine.Step adds it with WithPc.
 public sealed class VmTrapException : Exception
 {
     public TrapType Type { get; }
@@ -20,7 +12,7 @@ public sealed class VmTrapException : Exception
     public ulong? Address { get; }
 
     // SUMMARY:
-    // Creates a trap. Pass null for pc or address when it isn't known or doesn't apply.
+    // Creates a trap. Pass null for an unknown pc or a missing address.
     public VmTrapException(TrapType type, ulong? pc, ulong? address)
         : base(BuildMessage(type, pc, address))
     {
@@ -30,15 +22,14 @@ public sealed class VmTrapException : Exception
     }
 
     // SUMMARY:
-    // Returns a copy of this trap with the Pc filled in. The type and address stay the same.
+    // Returns a copy of this trap with the Pc set.
     public VmTrapException WithPc(ulong pc)
     {
         return new VmTrapException(Type, pc, Address);
     }
 
     // SUMMARY:
-    // Builds the message, with addresses in hex and unknown parts left out,
-    // for example "MisalignedAccess at pc=0x1008, address=0x2003".
+    // Builds a message like "MisalignedAccess at pc=0x1008, address=0x2003".
     private static string BuildMessage(TrapType type, ulong? pc, ulong? address)
     {
         string message = type.ToString();

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 using Stack64.Core.Isa;
 
 namespace Stack64.VM;
@@ -7,14 +5,8 @@ namespace Stack64.VM;
 public partial class Machine
 {
     // SUMMARY:
-    // Runs a Memory group instruction (0x3_): a load (ld8 to ld64) or a store (st8 to st64).
-    // The address is rs + imm. The add wraps, so a negative offset like [sp-8] works.
-    //   Loads:  read 1, 2, 4, or 8 bytes into rd. The plain forms (ld8, ld16, ld32)
-    //           sign-extend the value to 64 bits, and the U forms fill the upper bits with 0.
-    //   Stores: write the low 1, 2, 4, or 8 bytes of rd to memory. Here rd is the value
-    //           to store, not a destination, and no register changes.
-    // Throws VmTrapException (with no Pc) from Memory if the address is in the null page,
-    // outside memory, or not a multiple of the size.
+    // Runs a load or store at address rs + imm. Loads put the value in rd (sign-extended
+    // unless it's a U form), and stores write rd to memory. Memory traps on a bad address.
     private void ExecuteMemory(DecodedInstruction instruction, ref ulong nextPc)
     {
         ulong address = GetRegister(instruction.Rs) + (ulong)instruction.Imm;

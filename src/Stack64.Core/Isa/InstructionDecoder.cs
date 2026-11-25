@@ -3,14 +3,12 @@ using System;
 namespace Stack64.Core.Isa;
 
 // SUMMARY:
-// Turns a 32-bit instruction word into a DecodedInstruction
-// (see "Formats" in docs/isa.md). It has no state: the same word always
-// decodes the same way.
+// Turns a 32-bit instruction word into a DecodedInstruction.
 public static class InstructionDecoder
 {
     // SUMMARY:
-    // Decodes one instruction word. Returns false if the word is illegal:
-    // a reserved opcode, a nonzero unused field, or a movz/movk shift above 3.
+    // Decodes a word. Returns false if it's illegal: a reserved opcode, a bad field value,
+    // or nonzero unused bits.
     public static bool TryDecode(uint word, out DecodedInstruction instruction)
     {
         byte opcodeByte = (byte)((word >> 24) & 0xFF);
@@ -41,7 +39,7 @@ public static class InstructionDecoder
     }
 
     // SUMMARY:
-    // Decodes halt: [ op:8 ][ unused:24 ]. Illegal if any unused bit is set.
+    // Decodes halt. Every bit besides the opcode must be 0.
     private static bool DecodeNone(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         if ((word & 0xFFFFFF) != 0)
@@ -55,8 +53,7 @@ public static class InstructionDecoder
     }
 
     // SUMMARY:
-    // Decodes an R-type: [ op:8 ][ rd:4 ][ rs:4 ][ rt:4 ][ unused:12 ].
-    // Illegal if the low 12 bits are set, or if jr or callr has a nonzero rd or rt.
+    // Decodes an R-type. The low 12 bits must be 0, and jr/callr may only use rs.
     private static bool DecodeR(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         int rd = (int)((word >> 20) & 0xF);
@@ -80,9 +77,8 @@ public static class InstructionDecoder
     }
 
     // SUMMARY:
-    // Decodes an I-type: [ op:8 ][ rd:4 ][ rs:4 ][ imm:16 ].
-    // The immediate is sign-extended, except for movz, movk, and sys, where it is unsigned.
-    // Illegal if movz or movk has a shift (rs) above 3, or if sys has a nonzero rd or rs.
+    // Decodes an I-type. The immediate is sign-extended, except for movz, movk, and sys.
+    // A movz/movk shift above 3, or sys with a nonzero rd or rs, is illegal.
     private static bool DecodeI(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         int rd = (int)((word >> 20) & 0xF);
@@ -120,8 +116,7 @@ public static class InstructionDecoder
     }
 
     // SUMMARY:
-    // Decodes a B-type: [ op:8 ][ rs:4 ][ rt:4 ][ offset:16 ].
-    // The offset goes in Imm, is sign-extended, and counts instructions, not bytes.
+    // Decodes a B-type with a sign-extended 16-bit offset.
     private static bool DecodeB(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         int rs = (int)((word >> 20) & 0xF);
@@ -133,8 +128,7 @@ public static class InstructionDecoder
     }
 
     // SUMMARY:
-    // Decodes a J-type: [ op:8 ][ offset:24 ].
-    // The offset goes in Imm, is sign-extended from 24 bits, and counts instructions, not bytes.
+    // Decodes a J-type with a sign-extended 24-bit offset.
     private static bool DecodeJ(uint word, OpcodeInfo info, out DecodedInstruction instruction)
     {
         long offset = ((int)(word << 8)) >> 8;

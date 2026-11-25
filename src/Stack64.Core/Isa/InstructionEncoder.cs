@@ -3,144 +3,135 @@ using System;
 namespace Stack64.Core.Isa;
 
 // SUMMARY:
-// Turns a DecodedInstruction into its 32-bit instruction word (see "Formats" in
-// docs/isa.md). It is the reverse of InstructionDecoder, and the assembler uses it.
+// Turns a DecodedInstruction into its 32-bit word. The reverse of InstructionDecoder.
 public static class InstructionEncoder
 {
     // SUMMARY:
-    // Packs a decoded instruction into its 32-bit word, the reverse of
-    // TryDecode. Throws ArgumentOutOfRangeException
-    // if a field doesn't fit or the opcode is not in the table.
-    public static uint Encode(DecodedInstruction inst)
+    // Encodes an instruction. Throws ArgumentOutOfRangeException if the opcode is unknown
+    // or a field doesn't fit.
+    public static uint Encode(DecodedInstruction instruction)
     {
-        if (!OpcodeTable.TryGet(inst.Opcode, out OpcodeInfo? info))
+        if (!OpcodeTable.TryGet(instruction.Opcode, out OpcodeInfo? info))
         {
-            throw new ArgumentOutOfRangeException("Opcode", inst.Opcode, "Opcode is not in the opcode table.");
+            throw new ArgumentOutOfRangeException("Opcode", instruction.Opcode, "Opcode is not in the opcode table.");
         }
-        InstructionFormat format =  info.Format;
-        switch(format)
+        switch(info.Format)
         {
             case InstructionFormat.R:
-                return EncodeR(inst, info);
+                return EncodeR(instruction, info);
             case InstructionFormat.I:
-                return EncodeI(inst, info);
+                return EncodeI(instruction, info);
             case InstructionFormat.J:
-                return EncodeJ(inst, info);
+                return EncodeJ(instruction, info);
             case InstructionFormat.B:
-                return EncodeB(inst, info);
+                return EncodeB(instruction, info);
             case InstructionFormat.None:
-                return EncodeNone(inst, info);
+                return EncodeNone(instruction, info);
             default:
                 throw new ArgumentOutOfRangeException("Format", info.Format, "Instruction format has no encoder.");
         }
     }
 
     // SUMMARY:
-    // Encodes halt: [ op:8 ][ unused:24 ]. Every field must be 0.
-    private static uint EncodeNone(DecodedInstruction inst, OpcodeInfo info)
+    // Encodes halt. Every field must be 0.
+    private static uint EncodeNone(DecodedInstruction instruction, OpcodeInfo info)
     {
-        CheckRange(inst.Rd, 0, 0, "Rd");
-        CheckRange(inst.Rs, 0, 0, "Rs");
-        CheckRange(inst.Rt, 0, 0, "Rt");
-        CheckRange(inst.Imm, 0, 0, "Imm");
+        CheckRange(instruction.Rd, 0, 0, "Rd");
+        CheckRange(instruction.Rs, 0, 0, "Rs");
+        CheckRange(instruction.Rt, 0, 0, "Rt");
+        CheckRange(instruction.Imm, 0, 0, "Imm");
 
         return (uint)info.Opcode << 24;
     }
 
     // SUMMARY:
-    // Encodes an R-type: [ op:8 ][ rd:4 ][ rs:4 ][ rt:4 ][ unused:12 ].
-    // jr and callr only use rs, so their rd and rt must be 0.
-    private static uint EncodeR(DecodedInstruction inst, OpcodeInfo info)
+    // Encodes an R-type. jr and callr may only use rs.
+    private static uint EncodeR(DecodedInstruction instruction, OpcodeInfo info)
     {
-        CheckRange(inst.Rs, 0, 15, "Rs");
-        CheckRange(inst.Imm, 0, 0, "Imm");
+        CheckRange(instruction.Rs, 0, 15, "Rs");
+        CheckRange(instruction.Imm, 0, 0, "Imm");
 
         if (info.OperandShape == OperandShape.Rs)
         {
-            CheckRange(inst.Rd, 0, 0, "Rd");
-            CheckRange(inst.Rt, 0, 0, "Rt");
+            CheckRange(instruction.Rd, 0, 0, "Rd");
+            CheckRange(instruction.Rt, 0, 0, "Rt");
         }
         else
         {
-            CheckRange(inst.Rd, 0, 15, "Rd");
-            CheckRange(inst.Rt, 0, 15, "Rt");
+            CheckRange(instruction.Rd, 0, 15, "Rd");
+            CheckRange(instruction.Rt, 0, 15, "Rt");
         }
 
         return ((uint)info.Opcode << 24)
-            | ((uint)inst.Rd << 20)
-            | ((uint)inst.Rs << 16)
-            | ((uint)inst.Rt << 12);
+            | ((uint)instruction.Rd << 20)
+            | ((uint)instruction.Rs << 16)
+            | ((uint)instruction.Rt << 12);
     }
 
     // SUMMARY:
-    // Encodes an I-type: [ op:8 ][ rd:4 ][ rs:4 ][ imm:16 ].
-    // The immediate is signed (-32768 to 32767), except for movz, movk, and sys,
-    // where it is unsigned (0 to 65535). For movz and movk, rs is the shift (0 to 3).
-    // For sys, rd and rs must be 0.
-    private static uint EncodeI(DecodedInstruction inst, OpcodeInfo info)
+    // Encodes an I-type. The immediate is signed, except for movz, movk, and sys, where it
+    // is unsigned. For movz/movk, rs is the shift (0 to 3).
+    private static uint EncodeI(DecodedInstruction instruction, OpcodeInfo info)
     {
-        CheckRange(inst.Rt, 0, 0, "Rt");
+        CheckRange(instruction.Rt, 0, 0, "Rt");
 
         switch(info.OperandShape)
         {
             case OperandShape.RdImmShift:
-                CheckRange(inst.Rd, 0, 15, "Rd");
-                CheckRange(inst.Rs, 0, 3, "Rs");
-                CheckRange(inst.Imm, 0, 65535, "Imm");
+                CheckRange(instruction.Rd, 0, 15, "Rd");
+                CheckRange(instruction.Rs, 0, 3, "Rs");
+                CheckRange(instruction.Imm, 0, 65535, "Imm");
                 break;
 
             case OperandShape.Imm:
-                CheckRange(inst.Rd, 0, 0, "Rd");
-                CheckRange(inst.Rs, 0, 0, "Rs");
-                CheckRange(inst.Imm, 0, 65535, "Imm");
+                CheckRange(instruction.Rd, 0, 0, "Rd");
+                CheckRange(instruction.Rs, 0, 0, "Rs");
+                CheckRange(instruction.Imm, 0, 65535, "Imm");
                 break;
 
             default:
-                CheckRange(inst.Rd, 0, 15, "Rd");
-                CheckRange(inst.Rs, 0, 15, "Rs");
-                CheckRange(inst.Imm, short.MinValue, short.MaxValue, "Imm");
+                CheckRange(instruction.Rd, 0, 15, "Rd");
+                CheckRange(instruction.Rs, 0, 15, "Rs");
+                CheckRange(instruction.Imm, short.MinValue, short.MaxValue, "Imm");
                 break;
         }
 
         return ((uint)info.Opcode << 24)
-            | ((uint)inst.Rd << 20)
-            | ((uint)inst.Rs << 16)
-            | ((uint)inst.Imm & 0xFFFF);
+            | ((uint)instruction.Rd << 20)
+            | ((uint)instruction.Rs << 16)
+            | ((uint)instruction.Imm & 0xFFFF);
     }
 
     // SUMMARY:
-    // Encodes a B-type: [ op:8 ][ rs:4 ][ rt:4 ][ offset:16 ].
-    // The offset is in Imm, counts instructions, and is signed (-32768 to 32767).
-    private static uint EncodeB(DecodedInstruction inst, OpcodeInfo info)
+    // Encodes a B-type with a signed 16-bit offset.
+    private static uint EncodeB(DecodedInstruction instruction, OpcodeInfo info)
     {
-        CheckRange(inst.Rd, 0, 0, "Rd");
-        CheckRange(inst.Rs, 0, 15, "Rs");
-        CheckRange(inst.Rt, 0, 15, "Rt");
-        CheckRange(inst.Imm, short.MinValue, short.MaxValue, "Imm");
+        CheckRange(instruction.Rd, 0, 0, "Rd");
+        CheckRange(instruction.Rs, 0, 15, "Rs");
+        CheckRange(instruction.Rt, 0, 15, "Rt");
+        CheckRange(instruction.Imm, short.MinValue, short.MaxValue, "Imm");
 
         return ((uint)info.Opcode << 24)
-            | ((uint)inst.Rs << 20)
-            | ((uint)inst.Rt << 16)
-            | ((uint)inst.Imm & 0xFFFF);
+            | ((uint)instruction.Rs << 20)
+            | ((uint)instruction.Rt << 16)
+            | ((uint)instruction.Imm & 0xFFFF);
     }
 
     // SUMMARY:
-    // Encodes a J-type: [ op:8 ][ offset:24 ].
-    // The offset is in Imm, counts instructions, and is signed (-8388608 to 8388607).
-    private static uint EncodeJ(DecodedInstruction inst, OpcodeInfo info)
+    // Encodes a J-type with a signed 24-bit offset.
+    private static uint EncodeJ(DecodedInstruction instruction, OpcodeInfo info)
     {
-        CheckRange(inst.Rd, 0, 0, "Rd");
-        CheckRange(inst.Rs, 0, 0, "Rs");
-        CheckRange(inst.Rt, 0, 0, "Rt");
-        CheckRange(inst.Imm, -8388608, 8388607, "Imm");
+        CheckRange(instruction.Rd, 0, 0, "Rd");
+        CheckRange(instruction.Rs, 0, 0, "Rs");
+        CheckRange(instruction.Rt, 0, 0, "Rt");
+        CheckRange(instruction.Imm, -8388608, 8388607, "Imm");
 
         return ((uint)info.Opcode << 24)
-            | ((uint)inst.Imm & 0xFFFFFF);
+            | ((uint)instruction.Imm & 0xFFFFFF);
     }
 
     // SUMMARY:
-    // Throws ArgumentOutOfRangeException if a field's value is outside min to max.
-    // A range of 0 to 0 means the field is unused and must be 0.
+    // Throws if a field is outside min to max. A range of 0 to 0 means the field is unused.
     private static void CheckRange(long value, long min, long max, string fieldName)
     {
         if (value < min || value > max)

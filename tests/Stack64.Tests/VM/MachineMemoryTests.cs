@@ -6,12 +6,7 @@ using static Stack64.Tests.VM.TestPrograms;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for running load and store instructions (0x3_) through the machine: values
-// round-trip at every size, signed loads sign-extend and unsigned loads zero-fill,
-// stores write only their own bytes, offsets can be negative, r0 behaves, and a bad
-// address traps with the right type, pc, and address.
-// The address checks themselves are covered by MemoryTests. These check that the
-// machine works out the right address and size and passes the trap along.
+// Tests for running loads and stores through the machine.
 public class MachineMemoryTests
 {
     private const ulong Data = 0x2000;
@@ -19,9 +14,7 @@ public class MachineMemoryTests
     private const ulong Pattern = 0x1122334455667788UL;
 
     // SUMMARY:
-    // Checks that storing a value and loading it back with the unsigned load of the same
-    // size gives the same value, for all four sizes. The values use every byte of their
-    // size, so a load or store that handles too few bytes is caught.
+    // Checks that a stored value loads back the same at every size.
     [Theory]
     [InlineData(Opcode.St8, Opcode.Ld8U, 0xABUL)]
     [InlineData(Opcode.St16, Opcode.Ld16U, 0xABCDUL)]
@@ -43,8 +36,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks the task's example as a whole program: store 0xFF as 8 bits, then ld8 reads
-    // it as -1 (all ones) and ld8u reads it as 255.
+    // Checks that a stored 0xFF loads as -1 with ld8 and 255 with ld8u.
     [Fact]
     public void Run_StoreByteThenLoadSignedAndUnsigned()
     {
@@ -61,11 +53,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks what each load puts in rd for a value already in memory. Signed loads copy
-    // the top bit of their size into the upper bits, and unsigned loads fill them with 0.
-    // The rows cover all ones, only the top bit set, the largest positive value, and values
-    // whose low byte alone would give a different answer (to catch sign-extending from
-    // the wrong size).
+    // Checks that signed loads sign-extend and unsigned loads zero-fill.
     [Theory]
     [InlineData(Opcode.Ld8, 0xFFUL, 0xFFFFFFFFFFFFFFFFUL)]
     [InlineData(Opcode.Ld8U, 0xFFUL, 0xFFUL)]
@@ -102,8 +90,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that each load reads only its own number of bytes. Memory holds a 64-bit
-    // pattern, stored little-endian, so a smaller load sees only the low bytes.
+    // Checks that each load reads only its own bytes.
     [Theory]
     [InlineData(Opcode.Ld8U, 0x88UL)]
     [InlineData(Opcode.Ld16U, 0x7788UL)]
@@ -121,8 +108,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that each store writes only the low bytes of rd. Memory starts as all ones,
-    // so any byte the store should not touch is still 0xFF afterward.
+    // Checks that each store writes only the low bytes of rd.
     [Theory]
     [InlineData(Opcode.St8, 0xFFFFFFFFFFFFFF88UL)]
     [InlineData(Opcode.St16, 0xFFFFFFFFFFFF7788UL)]
@@ -142,8 +128,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that a store changes no register: rd is the value to store, not a destination,
-    // and the base register keeps its address.
+    // Checks that a store changes no registers.
     [Fact]
     public void Store_ChangesNoRegisters()
     {
@@ -160,7 +145,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that a positive offset is added to the base register for both loads and stores.
+    // Checks that a positive offset is added to the base.
     [Fact]
     public void PositiveOffset_IsAddedToBase()
     {
@@ -178,8 +163,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks a negative offset: st64 r1, [sp-8] writes just below the top of memory, the
-    // matching load reads it back, and sp itself doesn't move.
+    // Checks that a negative offset from sp works.
     [Fact]
     public void NegativeOffset_FromStackPointer_Works()
     {
@@ -197,8 +181,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that a load into r0 is ignored: the instruction runs and pc moves, but r0
-    // stays 0.
+    // Checks that a load into r0 is ignored.
     [Fact]
     public void LoadIntoR0_IsIgnored()
     {
@@ -213,7 +196,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that a store from r0 writes 0, replacing what was in memory.
+    // Checks that a store from r0 writes 0.
     [Fact]
     public void StoreFromR0_WritesZero()
     {
@@ -227,8 +210,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that ld64 from [r0+0], a null pointer read, throws a NullAccess trap with
-    // the pc of the load and address 0, leaves pc on it, and does not change rd.
+    // Checks that a load from a null pointer traps.
     [Fact]
     public void LoadFromNullPointer_TrapsWithNullAccess()
     {
@@ -245,8 +227,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that a store into the null page also throws NullAccess, with the address
-    // it tried to write.
+    // Checks that a store into the null page traps.
     [Fact]
     public void StoreToNullPage_TrapsWithNullAccess()
     {
@@ -260,8 +241,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that a load or store at an address that isn't a multiple of its size throws
-    // a MisalignedAccess trap carrying that address, and that a failed store writes nothing.
+    // Checks that a misaligned load or store traps and writes nothing.
     [Theory]
     [InlineData(Opcode.Ld16, 1L)]
     [InlineData(Opcode.Ld16U, 1L)]
@@ -287,8 +267,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that 8-bit loads and stores work at an odd address, because a 1-byte access
-    // is never misaligned.
+    // Checks that byte accesses work at odd addresses.
     [Fact]
     public void ByteAccess_AtOddAddress_IsAllowed()
     {
@@ -306,8 +285,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that a load or store at the first address past the end of memory throws an
-    // OutOfBounds trap carrying that address.
+    // Checks that an access past the end of memory traps.
     [Theory]
     [InlineData(Opcode.Ld8)]
     [InlineData(Opcode.Ld64)]
@@ -326,8 +304,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that an address which wraps below zero ([r0-8] is a huge unsigned number)
-    // throws OutOfBounds instead of crashing the VM.
+    // Checks that an address that wraps below zero traps.
     [Fact]
     public void AddressThatWrapsBelowZero_TrapsWithOutOfBounds()
     {
@@ -340,8 +317,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that the last 8 bytes of memory can be stored to and loaded from, so the
-    // bounds check isn't off by one.
+    // Checks that the last 8 bytes of memory can be used.
     [Fact]
     public void LastEightBytesOfMemory_CanBeUsed()
     {
@@ -358,8 +334,7 @@ public class MachineMemoryTests
     }
 
     // SUMMARY:
-    // Checks that Run reports a bad load as a Trapped result, counting only the
-    // instructions that finished before it.
+    // Checks that Run reports a bad load as Trapped.
     [Fact]
     public void Run_NullLoad_StopsWithTrap()
     {

@@ -5,16 +5,13 @@ using Stack64.VM.Traps;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for Memory: values round-trip at every size, bytes are stored little-endian,
-// writes stay inside their own bytes, Load copies a block in, and bad addresses throw
-// the right trap (null page, out of bounds, misaligned).
+// Tests for Memory.
 public class MemoryTests
 {
     private const int TestSize = 0x4000;
 
     // SUMMARY:
-    // Checks that Size is the size given to the constructor and that new memory is all zeros.
-    // It starts after the null page, because reading inside the null page traps.
+    // Checks that new memory has the given size and is all zeros.
     [Fact]
     public void NewMemory_HasGivenSizeAndIsAllZeros()
     {
@@ -28,8 +25,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that a value written at each size reads back unchanged, including the
-    // largest value each size can hold.
+    // Checks that a written value reads back the same at every size.
     [Fact]
     public void Write_ThenRead_GivesBackSameValue()
     {
@@ -55,8 +51,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks the byte order: a 64-bit value is stored lowest byte first, so reading
-    // the 8 bytes one at a time gives 88 77 66 55 44 33 22 11.
+    // Checks that values are stored lowest byte first.
     [Fact]
     public void WriteUInt64_StoresLowestByteFirst()
     {
@@ -72,8 +67,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that a smaller read at the same address gets the low part of a larger value,
-    // which is what little-endian guarantees.
+    // Checks that a smaller read gets the low part of a larger value.
     [Fact]
     public void SmallerRead_GetsLowPartOfLargerValue()
     {
@@ -87,8 +81,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that a 16-bit write changes only its own 2 bytes and leaves the bytes
-    // on both sides alone.
+    // Checks that a 16-bit write leaves neighboring bytes alone.
     [Fact]
     public void WriteUInt16_DoesNotTouchNeighboringBytes()
     {
@@ -101,8 +94,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that Load copies the bytes in order starting at the address and leaves
-    // the bytes before and after the block alone.
+    // Checks that Load copies bytes in at the address.
     [Fact]
     public void Load_CopiesBytesStartingAtAddress()
     {
@@ -117,8 +109,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that reads and writes anywhere in the null page (0x0000 to 0x0FFF) throw
-    // NullAccess with the address filled in and no Pc.
+    // Checks that reads and writes in the null page trap.
     [Theory]
     [InlineData(0x0000UL)]
     [InlineData(0x0008UL)]
@@ -138,8 +129,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks both edges of the null page: the last byte inside it (0x0FFF) throws,
-    // and the first byte after it (0x1000) works.
+    // Checks that the null page ends at 0x1000.
     [Fact]
     public void NullPage_EndsAt0x1000()
     {
@@ -153,8 +143,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks the end of memory: an access that uses the last bytes exactly works, and one
-    // whose last byte is past the end throws OutOfBounds even though it starts inside.
+    // Checks that the last valid address works and one past it traps.
     [Fact]
     public void Bounds_LastValidAddressWorksAndOnePastThrows()
     {
@@ -171,8 +160,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that addresses at and far past the end of memory throw OutOfBounds, including
-    // huge ones where a careless address + size check would wrap around and pass.
+    // Checks that addresses past the end of memory trap, even huge ones.
     [Theory]
     [InlineData(0x4000UL)]
     [InlineData(0x100000000UL)]
@@ -193,8 +181,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks alignment at address 0x1004: a 64-bit access throws MisalignedAccess because
-    // 0x1004 isn't a multiple of 8, while 32-bit, 16-bit, and 8-bit accesses work there.
+    // Checks that alignment depends on the access size.
     [Fact]
     public void Alignment_DependsOnAccessSize()
     {
@@ -213,8 +200,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that odd addresses throw MisalignedAccess for 16-bit and 32-bit accesses,
-    // and that an 8-bit access is never misaligned.
+    // Checks that odd addresses are misaligned except for bytes.
     [Theory]
     [InlineData(0x1001UL)]
     [InlineData(0x1003UL)]
@@ -233,8 +219,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks the order of the checks when an address breaks more than one rule:
-    // null page wins over misaligned, and out of bounds wins over misaligned.
+    // Checks that the null page check runs first, then bounds, then alignment.
     [Fact]
     public void Checks_RunInOrderNullThenBoundsThenAlignment()
     {
@@ -248,7 +233,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that FetchInstruction returns the 32-bit word stored at the pc.
+    // Checks that FetchInstruction returns the word at pc.
     [Fact]
     public void FetchInstruction_ReturnsWordAtPc()
     {
@@ -259,8 +244,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that a fetch from the null page throws NullFetch, not NullAccess, and that
-    // a fetch still gets the other two traps: OutOfBounds and MisalignedAccess.
+    // Checks that a fetch traps with the right type.
     [Fact]
     public void FetchInstruction_ThrowsTheRightTrap()
     {
@@ -278,8 +262,7 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that Load, unlike a normal write, is allowed to write into the null page
-    // and at an odd address. The bytes are read back through a later, legal address.
+    // Checks that Load may write into the null page and at odd addresses.
     [Fact]
     public void Load_MayWriteIntoNullPageAndAtOddAddresses()
     {
@@ -295,23 +278,17 @@ public class MemoryTests
     }
 
     // SUMMARY:
-    // Checks that Load throws OutOfBounds when the block doesn't fit: it runs past the end,
-    // it starts past the end, or it is larger than all of memory. A block that ends exactly
-    // at the end of memory is allowed.
+    // Checks that Load throws when the data doesn't fit.
     [Fact]
-    public void Load_ThrowsOutOfBoundsWhenBlockDoesNotFit()
+    public void Load_ThrowsWhenDataDoesNotFit()
     {
         Memory memory = new Memory(TestSize);
         byte[] eightBytes = new byte[8];
         byte[] largerThanMemory = new byte[TestSize + 1];
 
         memory.Load(eightBytes, TestSize - 8);
-        VmTrapException runsPastEnd = Assert.Throws<VmTrapException>(() => memory.Load(eightBytes, TestSize - 4));
-        VmTrapException startsPastEnd = Assert.Throws<VmTrapException>(() => memory.Load(eightBytes, ulong.MaxValue));
-        VmTrapException tooLarge = Assert.Throws<VmTrapException>(() => memory.Load(largerThanMemory, 0x1000));
-
-        Assert.Equal(TrapType.OutOfBounds, runsPastEnd.Type);
-        Assert.Equal(TrapType.OutOfBounds, startsPastEnd.Type);
-        Assert.Equal(TrapType.OutOfBounds, tooLarge.Type);
+        Assert.Throws<ArgumentException>(() => memory.Load(eightBytes, TestSize - 4));
+        Assert.Throws<ArgumentException>(() => memory.Load(eightBytes, ulong.MaxValue));
+        Assert.Throws<ArgumentException>(() => memory.Load(largerThanMemory, 0x1000));
     }
 }

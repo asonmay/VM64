@@ -7,9 +7,7 @@ using static Stack64.Tests.VM.TestPrograms;
 namespace Stack64.Tests.VM;
 
 // SUMMARY:
-// Tests for running jump instructions (0x5_) through the machine: where jmp and call
-// land, where jr and callr land, which of them set the link register and to what, the
-// misaligned jump trap, and whole programs that call a function and return from it.
+// Tests for running jmp, call, jr, and callr through the machine.
 public class MachineJumpTests
 {
     private const int Lr = MachineConstants.LinkRegister;
@@ -17,8 +15,7 @@ public class MachineJumpTests
     private const ulong Far = 0x2000;
 
     // SUMMARY:
-    // Checks that jmp skips the instructions between it and its target: the addi that
-    // would put 99 in r1 never runs.
+    // Checks that jmp skips instructions.
     [Fact]
     public void Run_Jmp_SkipsInstruction()
     {
@@ -33,9 +30,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks where jmp and call land for a few offsets. The jump sits at 0x1004, and the
-    // target is measured from the jump itself: 0x1004 + offset * 4. Measuring from the
-    // next instruction would be 4 too far.
+    // Checks that jmp and call targets are measured from the jump itself.
     [Theory]
     [InlineData(Opcode.Jmp, 2L, 0x100CUL)]
     [InlineData(Opcode.Jmp, 1L, 0x1008UL)]
@@ -58,8 +53,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that jmp with an offset of 0 jumps to itself, so the program loops forever
-    // and Run stops at the step limit with pc still on the jmp.
+    // Checks that jumping to itself loops until the step limit.
     [Fact]
     public void Run_JmpToItself_HitsStepLimit()
     {
@@ -73,7 +67,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that jmp leaves the link register alone.
+    // Checks that jmp leaves lr alone.
     [Fact]
     public void Jmp_DoesNotChangeLr()
     {
@@ -86,8 +80,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that call sets lr to the address of the instruction after the call, whichever
-    // way it jumps. The call sits at 0x1004, so lr is 0x1008.
+    // Checks that call sets lr to the next instruction.
     [Theory]
     [InlineData(3L)]
     [InlineData(-1L)]
@@ -106,8 +99,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that jr jumps to the address in rs, used as it is (not as an offset), and
-    // changes neither that register nor lr.
+    // Checks that jr jumps to the address in rs.
     [Fact]
     public void Jr_JumpsToAddressInRegister()
     {
@@ -123,8 +115,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that jr can jump backward and to its own address, since the register holds
-    // a full address.
+    // Checks that jr can jump to any aligned address.
     [Theory]
     [InlineData(0x1000UL)]
     [InlineData(0x1004UL)]
@@ -143,8 +134,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that callr jumps to the address in rs and sets lr to the address of the
-    // instruction after it. The callr sits at 0x1004, so lr is 0x1008.
+    // Checks that callr jumps to rs and sets lr.
     [Fact]
     public void Callr_JumpsToRegisterAndSetsLr()
     {
@@ -163,8 +153,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks callr lr: the target is read from lr before lr is overwritten, so it jumps to
-    // the old value and lr ends up holding the new return address.
+    // Checks that callr lr jumps to the old lr.
     [Fact]
     public void Callr_ThroughLr_JumpsToOldLrThenSetsNewLr()
     {
@@ -178,7 +167,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that no jump changes a register other than lr.
+    // Checks that jumps change no register except lr.
     [Theory]
     [InlineData(Opcode.Jmp)]
     [InlineData(Opcode.Call)]
@@ -205,9 +194,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that jr or callr to an address that isn't a multiple of 4 throws a
-    // MisalignedJump trap carrying that address, leaves pc on the instruction, and (for
-    // callr) does not change lr.
+    // Checks that jr or callr to a misaligned address traps.
     [Theory]
     [InlineData(Opcode.Jr, 0x2001UL)]
     [InlineData(Opcode.Jr, 0x2002UL)]
@@ -231,8 +218,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks that Run reports a misaligned jump as a Trapped result, counting only the
-    // instructions that finished before it.
+    // Checks that Run reports a misaligned jump as Trapped.
     [Fact]
     public void Run_MisalignedJr_StopsWithTrap()
     {
@@ -250,8 +236,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks a return from the top level: lr starts as 0, so jr lr jumps into the null
-    // page. The jump itself succeeds, and the next fetch throws NullFetch with pc 0.
+    // Checks that jr lr at the top level traps on the next fetch.
     [Fact]
     public void JrLr_AtTopLevel_TrapsOnTheNextFetch()
     {
@@ -267,8 +252,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks a jump past the end of memory. The jump succeeds and the next fetch throws
-    // OutOfBounds with the bad target as its pc.
+    // Checks that a jump past the end of memory traps on the next fetch.
     [Fact]
     public void JrPastEndOfMemory_TrapsOnTheNextFetch()
     {
@@ -285,8 +269,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks a function called from two places. The function doubles r1 and returns with
-    // jr lr, and each call comes back to the instruction after it.
+    // Checks a function called from two places.
     //   0x1000  addi r1, r0, 5
     //   0x1004  call double
     //   0x1008  addi r3, r1, 0
@@ -313,8 +296,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks a call through a register: the function's address is loaded into r2 and
-    // callr r2 calls it, then it returns with jr lr.
+    // Checks calling through a register with callr.
     //   0x1000  addi r2, r0, 0x100C
     //   0x1004  callr r2
     //   0x1008  halt
@@ -335,9 +317,7 @@ public class MachineJumpTests
     }
 
     // SUMMARY:
-    // Checks a function that calls another function. The second call overwrites lr, so
-    // the outer function saves lr on the stack first and loads it back before returning,
-    // as the calling convention says. Without the save it would return to itself forever.
+    // Checks nested calls, where the outer function saves lr on the stack.
     //   0x1000  call outer
     //   0x1004  halt
     //   0x1008  outer: addi sp, sp, -16
