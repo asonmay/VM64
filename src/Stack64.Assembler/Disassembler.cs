@@ -1,4 +1,6 @@
 using System;
+using System.Buffers.Binary;
+using System.Text;
 using Stack64.Core;
 using Stack64.Core.Isa;
 
@@ -44,6 +46,45 @@ public static class Disassembler
             default:
                 throw new InvalidOperationException($"Operand shape {info.OperandShape} has no disassembly format.");
         }
+    }
+
+    // SUMMARY:
+    // Formats a whole program as a listing, one line per word: address, raw hex, then the
+    // instruction text. Words are read little-endian starting at baseAddress. If 1-3 bytes
+    // are left at the end, they come out as a .byte directive on a final line.
+    public static string DisassembleListing(ReadOnlySpan<byte> program, ulong baseAddress)
+    {
+        StringBuilder listing = new StringBuilder();
+        int wholeWords = program.Length / MachineConstants.InstructionSize * MachineConstants.InstructionSize;
+
+        for (int offset = 0; offset < wholeWords; offset += MachineConstants.InstructionSize)
+        {
+            ulong address = baseAddress + (ulong)offset;
+            uint word = BinaryPrimitives.ReadUInt32LittleEndian(program.Slice(offset));
+            AppendLine(listing, address, $"{word:X8}", Disassemble(word, address));
+        }
+
+        ReadOnlySpan<byte> leftover = program.Slice(wholeWords);
+        if (leftover.Length > 0)
+        {
+            string[] values = new string[leftover.Length];
+            string raw = "";
+            for (int i = 0; i < leftover.Length; i++)
+            {
+                values[i] = Hex(leftover[i]);
+                raw += $"{leftover[i]:X2}";
+            }
+            AppendLine(listing, baseAddress + (ulong)wholeWords, raw.PadRight(8), $".byte {string.Join(", ", values)}");
+        }
+
+        return listing.ToString();
+    }
+
+    // SUMMARY:
+    // Adds one listing line: the address as 0x plus at least 4 hex digits, the raw bytes, then the text.
+    private static void AppendLine(StringBuilder listing, ulong address, string raw, string text)
+    {
+        listing.Append($"0x{address:X4}  {raw}  {text}\n");
     }
 
     // SUMMARY:

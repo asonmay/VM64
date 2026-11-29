@@ -11,6 +11,7 @@ public partial class Machine
     // SUMMARY:
     // Runs one instruction: fetch, decode, execute, then move Pc to nextPc. Jumps change
     // nextPc while Pc still points at the running instruction.
+    // BeforeStep fires after the fetch and before the instruction runs.
     // A trap is rethrown with its Pc set, and Pc stays on the instruction that trapped.
     // Throws InvalidOperationException if the machine has already halted.
     public void Step()
@@ -24,6 +25,7 @@ public partial class Machine
         try
         {
             uint word = Memory.FetchInstruction(Pc);
+            BeforeStep?.Invoke(Pc, word);
             DecodedInstruction instruction;
             if(!InstructionDecoder.TryDecode(word, out instruction))
             {

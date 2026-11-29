@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Stack64.Assembler;
 using Stack64.Core.Isa;
 
@@ -80,6 +81,57 @@ public class DisassemblerTests
     public void Disassemble_ZeroWordIsHalt()
     {
         Assert.Equal("halt", Disassembler.Disassemble(0x00000000u, Address));
+    }
+
+    // SUMMARY:
+    // Encodes instructions into little-endian program bytes, then adds any extra bytes at the end.
+    private static byte[] Program(byte[] extra, params DecodedInstruction[] instructions)
+    {
+        byte[] program = new byte[instructions.Length * 4 + extra.Length];
+        for (int i = 0; i < instructions.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(program.AsSpan(i * 4), InstructionEncoder.Encode(instructions[i]));
+        }
+        extra.CopyTo(program, instructions.Length * 4);
+        return program;
+    }
+
+    // SUMMARY:
+    // Checks a small program's listing: addresses, raw hex, and text on every line.
+    [Fact]
+    public void DisassembleListing_FormatsEachWord()
+    {
+        byte[] program = Program([],
+            new DecodedInstruction(Opcode.Addi, 1, 0, 0, 5),
+            new DecodedInstruction(Opcode.Add, 2, 1, 1, 0),
+            new DecodedInstruction(Opcode.Halt, 0, 0, 0, 0));
+
+        string expected =
+            "0x1000  20100005  addi r1, r0, 5\n" +
+            "0x1004  10211000  add r2, r1, r1\n" +
+            "0x1008  00000000  halt\n";
+        Assert.Equal(expected, Disassembler.DisassembleListing(program, Address));
+    }
+
+    // SUMMARY:
+    // Checks that 1-3 leftover bytes at the end become a .byte line.
+    [Fact]
+    public void DisassembleListing_LeftoverBytesBecomeByteDirective()
+    {
+        byte[] program = Program([0x48, 0x69], new DecodedInstruction(Opcode.Halt, 0, 0, 0, 0));
+
+        string expected =
+            "0x1000  00000000  halt\n" +
+            "0x1004  4869      .byte 0x48, 0x69\n";
+        Assert.Equal(expected, Disassembler.DisassembleListing(program, Address));
+    }
+
+    // SUMMARY:
+    // Checks that an empty program gives an empty listing.
+    [Fact]
+    public void DisassembleListing_EmptyProgramIsEmpty()
+    {
+        Assert.Equal("", Disassembler.DisassembleListing([], Address));
     }
 
     // SUMMARY:

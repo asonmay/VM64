@@ -7,8 +7,11 @@ namespace Stack64.VM;
 // SUMMARY:
 // The CPU state: registers, Pc, memory, IO, and whether it has halted. It's a partial
 // class, so each instruction group's execute code lives in its own Machine.*.cs file.
+// - BeforeStep: event raised with (pc, word) before each instruction runs, for tracing
+//   and debuggers. The VM doesn't know who listens, so it never depends on the disassembler.
 public partial class Machine
 {
+    public event Action<ulong, uint>? BeforeStep;
     private readonly ulong[] Registers;
     public Memory Memory { get; }
     public ISystemIO IO { get; }
