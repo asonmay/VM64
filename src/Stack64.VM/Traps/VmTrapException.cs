@@ -11,8 +11,6 @@ public sealed class VmTrapException : Exception
     public ulong? Pc { get; }
     public ulong? Address { get; }
 
-    // SUMMARY:
-    // Creates a trap. Pass null for an unknown pc or a missing address.
     public VmTrapException(TrapType type, ulong? pc, ulong? address)
         : base(BuildMessage(type, pc, address))
     {

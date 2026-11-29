@@ -14,8 +14,6 @@ public class Memory
     private readonly byte[] Bytes;
     public int Size => Bytes.Length;
 
-    // SUMMARY:
-    // Creates zeroed memory of the given size in bytes.
     public Memory(int size)
     {
         Bytes = new byte[size];

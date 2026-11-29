@@ -19,10 +19,6 @@ public partial class Machine
     public bool IsHalted { get; private set;}
     public long ExitCode { get; private set;}
 
-    // SUMMARY:
-    // Creates a machine in its startup state (see docs/isa.md §8). io defaults to a
-    // BufferedSystemIO. Throws ArgumentException if memorySize isn't a multiple of 4 KB
-    // larger than the null page.
     public Machine(int memorySize = MachineConstants.DefaultMemorySize, ISystemIO? io = null)
     {
         if(memorySize % MachineConstants.NullPageSize != 0 || memorySize <= MachineConstants.NullPageSize)

@@ -13,8 +13,6 @@ public readonly struct DecodedInstruction
     public int Rt { get; }
     public long Imm { get; }
 
-    // SUMMARY:
-    // Creates an instruction from its fields.
     public DecodedInstruction(Opcode opcode, int rd, int rs, int rt, long imm)
     {
         Opcode = opcode;

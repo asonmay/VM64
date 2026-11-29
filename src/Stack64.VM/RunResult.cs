@@ -12,8 +12,6 @@ public class RunResult
     public long ExitCode { get; }
     public VmTrapException? Trap { get; }
 
-    // SUMMARY:
-    // Creates a run result.
     public RunResult(StopReason reason, long steps, long exitCode, VmTrapException? trap)
     {
         Reason = reason;

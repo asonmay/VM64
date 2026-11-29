@@ -11,8 +11,6 @@ public class OpcodeInfo
     public OperandShape OperandShape {get;}
     public InstructionFormat Format {get;}
 
-    // SUMMARY:
-    // Creates a table row.
     public OpcodeInfo(Opcode opcode, string mnemonic, OperandShape operandShape, InstructionFormat format)
     {
         Opcode = opcode;

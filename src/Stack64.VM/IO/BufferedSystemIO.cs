@@ -13,8 +13,6 @@ public class BufferedSystemIO : ISystemIO
 
     public string Output => OutputBuilder.ToString();
 
-    // SUMMARY:
-    // Creates the IO with the input text that ReadChar returns.
     public BufferedSystemIO(string input = "")
     {
         Input = input;
