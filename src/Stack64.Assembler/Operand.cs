@@ -56,6 +56,22 @@ public class LabelOperand : Operand
 }
 
 // SUMMARY:
+// 16 bits of a label's address, starting at bit Shift (0 for the low half, 16 for the high
+// half). Never written by the user: lowering makes these for li rd, label, and pass 2 fills
+// in the value once the label's address is known. Like %lo/%hi in real assemblers.
+public class LabelPartOperand : Operand
+{
+    public string Name { get; }
+    public int Shift { get; }
+
+    public LabelPartOperand(string name, int shift, int line, int column) : base(line, column)
+    {
+        Name = name;
+        Shift = shift;
+    }
+}
+
+// SUMMARY:
 // A memory operand like [sp+8]. Base is the register number and Offset is the signed byte
 // offset (0 for [sp]).
 public class MemoryOperand : Operand

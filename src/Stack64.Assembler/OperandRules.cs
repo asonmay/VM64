@@ -69,6 +69,7 @@ public static class OperandRules
             case ExpectedOperand.Memory:
                 return operand is MemoryOperand;
             case ExpectedOperand.Target:
+            case ExpectedOperand.ImmediateOrLabel:
                 return operand is LabelOperand || operand is ImmediateOperand;
             default:
                 return false;
@@ -87,6 +88,8 @@ public static class OperandRules
                 return "immediate";
             case ExpectedOperand.Memory:
                 return "memory operand";
+            case ExpectedOperand.ImmediateOrLabel:
+                return "immediate or label";
             default:
                 return "label or address";
         }

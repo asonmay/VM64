@@ -164,11 +164,39 @@ public partial class ProgramAssembler
     }
 
     // SUMMARY:
-    // Reads an immediate operand and checks it's within min..max.
+    // Reads an immediate operand and checks it's within min..max. A LabelPartOperand (from
+    // li rd, label) is filled in with 16 bits of the label's address instead.
     private bool TryImmediate(Operand operand, long min, long max, string mnemonic, out long value)
     {
+        if(operand is LabelPartOperand part)
+        {
+            return TryLabelPart(part, out value);
+        }
         value = ((ImmediateOperand)operand).Value;
         return CheckRange(value, min, max, mnemonic, operand);
+    }
+
+    // SUMMARY:
+    // Looks up the label and returns the 16 bits of its address starting at part.Shift.
+    // Reports an undefined label, or an address that doesn't fit in the 32 bits li loads.
+    // Both halves of one li fail together, so only the low half (Shift 0) reports, to give
+    // one error instead of two.
+    private bool TryLabelPart(LabelPartOperand part, out long value)
+    {
+        value = 0;
+        bool report = part.Shift == 0;
+        if(!Symbols.TryGetValue(part.Name, out ulong labelAddress))
+        {
+            ReportIf(report, $"undefined label '{part.Name}'", part);
+            return false;
+        }
+        if(labelAddress > uint.MaxValue)
+        {
+            ReportIf(report, $"label '{part.Name}' is above 4 GiB, so li can't load it", part);
+            return false;
+        }
+        value = (long)((labelAddress >> part.Shift) & 0xFFFF);
+        return true;
     }
 
     // SUMMARY:

@@ -5,7 +5,8 @@ using Stack64.Core;
 namespace Stack64.Assembler;
 
 // SUMMARY:
-// Turns assembly source into a binary: lexer, parser, then two passes. Pass 1 records every
+// Turns assembly source into a binary: lexer, parser, lowering (pseudo-instructions become
+// real ones), then two passes. Pass 1 records every
 // label's address in Symbols, and pass 2 encodes each instruction into Output. It's a
 // partial class, so each pass lives in its own ProgramAssembler.*.cs file.
 public partial class ProgramAssembler
@@ -53,7 +54,7 @@ public partial class ProgramAssembler
         List<Token> tokens = lexer.Tokenize();
 
         Parser parser = new Parser(tokens, assembler.Diagnostics);
-        List<Statement> statements = parser.Parse();
+        List<Statement> statements = assembler.Lower(parser.Parse());
 
         assembler.Pass1(statements);
         assembler.Pass2(statements);
