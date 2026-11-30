@@ -8,9 +8,9 @@ namespace Stack64.Assembler;
 public partial class ProgramAssembler
 {
     // SUMMARY:
-    // Walks the statements again, now that every label's address is known, and encodes each
-    // instruction into Output. The address moves with the same SizeOf as pass 1, so both
-    // passes agree on where everything is.
+    // Walks the statements again, now that every label's address is known, and writes each
+    // instruction and directive into Output. The address moves with the same SizeOf as pass 1,
+    // and the final address is checked against pass 1's, since a mismatch is an assembler bug.
     private void Pass2(List<Statement> statements)
     {
         Output = new byte[ProgramSize];
@@ -19,9 +19,26 @@ public partial class ProgramAssembler
         {
             if(statement is InstructionStatement instructionStatement)
             {
-                EncodeInstruction(instructionStatement, addressCounter);
+                if(addressCounter % MachineConstants.InstructionSize != 0)
+                {
+                    Report($"instruction at 0x{addressCounter:X} is not 4-byte aligned (add .align 4)", instructionStatement.Line, instructionStatement.Column);
+                }
+                else
+                {
+                    EncodeInstruction(instructionStatement, addressCounter);
+                }
+            }
+            else if(statement is DirectiveStatement directiveStatement)
+            {
+                byte[] bytes = BuildDirective(directiveStatement, addressCounter, true);
+                bytes.CopyTo(Output, (int)(addressCounter - MachineConstants.LoadAddress));
             }
             addressCounter += SizeOf(statement, addressCounter);
+        }
+
+        if(addressCounter - MachineConstants.LoadAddress != (ulong)ProgramSize)
+        {
+            throw new InvalidOperationException("Pass 1 and pass 2 disagree on the program size.");
         }
     }
 

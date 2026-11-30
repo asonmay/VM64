@@ -24,8 +24,8 @@ public partial class ProgramAssembler
 
     // SUMMARY:
     // How many bytes a statement takes when it starts at currentAddress. Pass 1 and pass 2
-    // both use it, so they always agree on every address. Labels take no space. Directives
-    // are 0 for now; task 240 fills them in (.align is why currentAddress is needed).
+    // both use it, so they always agree on every address. Labels take no space. A directive's
+    // size is the length of the bytes it builds (.align is why currentAddress is needed).
     private ulong SizeOf(Statement statement, ulong currentAddress)
     {
         if(statement is InstructionStatement)
@@ -34,7 +34,7 @@ public partial class ProgramAssembler
         }
         else if(statement is DirectiveStatement directiveStatement)
         {
-            return 0;
+            return (ulong)BuildDirective(directiveStatement, currentAddress, false).Length;
         }
         else
         {

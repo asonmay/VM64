@@ -27,10 +27,6 @@ public partial class ProgramAssembler
                     Symbols.Add(label, addressCounter);
                 }
             }
-            else if(statement is DirectiveStatement directiveStatement)
-            {
-                Diagnostics.Add(new Diagnostic($"Directives not implemented yet", directiveStatement.Line, directiveStatement.Column));
-            }
 
             addressCounter += SizeOf(statement, addressCounter);
         }
