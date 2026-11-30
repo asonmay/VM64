@@ -68,8 +68,6 @@ public static class OpcodeTable
     private static readonly Dictionary<Opcode, OpcodeInfo> ByOpcode = new();
     private static readonly Dictionary<string, OpcodeInfo> ByMnemonic = new(StringComparer.OrdinalIgnoreCase);
 
-    // SUMMARY:
-    // Builds the lookups from All. Throws if two rows share an opcode or a mnemonic.
     static OpcodeTable()
     {
         foreach (OpcodeInfo info in All)
