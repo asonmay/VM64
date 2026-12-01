@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Stack64.VM\Stack64.VM.csproj" />
     <ProjectReference Include="..\..\src\Stack64.Assembler\Stack64.Assembler.csproj" />
+    <ProjectReference Include="..\..\src\Stack64.Cli\Stack64.Cli.csproj" />
   </ItemGroup>
 
 </Project>
