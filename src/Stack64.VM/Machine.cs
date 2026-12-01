@@ -1,12 +1,17 @@
 using System;
 using Stack64.Core;
+using Stack64.VM.Devices;
 using Stack64.VM.IO;
 
 namespace Stack64.VM;
 
 // SUMMARY:
-// The CPU state: registers, Pc, memory, IO, and whether it has halted. It's a partial
-// class, so each instruction group's execute code lives in its own Machine.*.cs file.
+// The CPU state: registers, Pc, memory, IO, the screen, and whether it has halted or
+// paused. It's a partial class, so each instruction group's execute code lives in its own
+// Machine.*.cs file.
+// - IsWaitingForInput: the last step was a read char with no input yet, so Pc stayed on it.
+// - HasYielded: the last step was a frame syscall.
+// Both reset at the start of every step.
 // - BeforeStep: event raised with (pc, word) before each instruction runs, for tracing
 //   and debuggers. The VM doesn't know who listens, so it never depends on the disassembler.
 public partial class Machine
@@ -15,11 +20,14 @@ public partial class Machine
     private readonly ulong[] Registers;
     public Memory Memory { get; }
     public ISystemIO IO { get; }
+    public Screen Screen { get; }
+    public bool IsWaitingForInput { get; private set; }
+    public bool HasYielded { get; private set; }
     public ulong Pc { get; private set;}
     public bool IsHalted { get; private set;}
     public long ExitCode { get; private set;}
 
-    public Machine(int memorySize = MachineConstants.DefaultMemorySize, ISystemIO? io = null)
+    public Machine(int memorySize = MachineConstants.DefaultMemorySize, ISystemIO? io = null, Screen? screen = null)
     {
         if(memorySize % MachineConstants.NullPageSize != 0 || memorySize <= MachineConstants.NullPageSize)
         {
@@ -28,6 +36,8 @@ public partial class Machine
         Registers = new ulong[MachineConstants.RegisterCount];
         Memory = new Memory(memorySize);
         IO = io ?? new BufferedSystemIO();
+        Screen = screen ?? new Screen();
+        Memory.AddDevice(Screen);
         Pc = MachineConstants.LoadAddress;
         Registers[MachineConstants.StackPointer] = (ulong)memorySize;
     }

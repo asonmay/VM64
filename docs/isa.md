@@ -19,7 +19,7 @@ Stack64 is a 64-bit, register-based virtual machine with a load/store architectu
 | Call model | Link register | Decided |
 | Immediates | Sign-extended to 64 bits | Decided |
 | Byte order | Little-endian | Decided |
-| Memory model | Flat, byte-addressed, 1 MiB default, null page | Decided |
+| Memory model | Flat, byte-addressed, 1 MiB default RAM, null page, memory-mapped devices | Decided |
 | Data alignment | Required (misaligned access traps) | Decided |
 
 ---
@@ -241,7 +241,7 @@ A **trap** stops the VM with an error: the cause and the PC of the faulting inst
 | Illegal instruction | Reserved/unassigned opcode, an illegal field value (e.g. `movz` shift > 3), or a nonzero unused field |
 | Divide by zero | `div`, `divu`, `rem`, `remu` with `rt == 0` |
 | Null access | Load or store in the null page (`0x0000`–`0x0FFF`) |
-| Memory out of bounds | Load, store, or instruction fetch outside memory |
+| Memory out of bounds | Load or store outside RAM and every device, or an instruction fetch outside RAM (code can't run from a device) |
 | Null fetch | Instruction fetch from the null page (e.g. `ret` from the top level, where `lr` = 0) |
 | Misaligned access | Load/store address not a multiple of its size |
 | Misaligned jump | `jr`/`callr` to an address that isn't a multiple of 4 |
@@ -258,15 +258,24 @@ A **trap** stops the VM with an error: the cause and the PC of the faulting inst
 | 0 | exit | `r1` = exit code | — (VM stops) |
 | 1 | print char | `r1` = character (low 8 bits) | — |
 | 2 | print integer | `r1` = signed 64-bit value | — |
-| 3 | read char | — | `r1` = character, or −1 at end of input |
+| 3 | read char | — | `r1` = character, or −1 at end of input. Waits if no character has arrived yet. |
 | 4 | print string | `r1` = address, `r2` = length in bytes | — |
+| 16 | frame | — | — (the program pauses until the next screen refresh) |
+| 17 | poll char | — | `r1` = character, or −1 if none is ready. Never waits. |
 
 - An unassigned service number traps (see §6).
 - `halt` and `sys 0` both stop the VM. `exit` also reports an exit code.
 
-### Future: display / graphics
+- Services 16–31 are reserved for the screen and input.
 
-More system calls will be added for **display/screen capabilities** (e.g. drawing pixels, a framebuffer, clearing or refreshing the screen), likely for the web UI. Service numbers and design are TBD. Leave room in the numbering (e.g. reserve a range such as 16–31 for display).
+### Waiting and frames
+
+The host (the CLI or the web UI) runs the machine in slices instead of all at once, so a web page never freezes. Two services end a slice early:
+
+- **`sys 16` (frame):** the program says "I finished drawing a frame". The VM stops the slice after this instruction, and the host shows the screen and continues at the next refresh (about 60 times a second in the web UI). Animations use this to run at a steady speed. The CLI has no screen, so it keeps running right away.
+- **`sys 3` (read char) with no input yet:** the VM stops the slice *without* finishing the instruction, so `pc` stays on the `sys`. When the host runs the machine again, the `sys 3` runs again and gets the character. Input that has ended still returns −1.
+
+`sys 17` (poll char) is for games: it never waits, so a game loop can keep drawing while no key is pressed. In the CLI, the terminal only delivers input after Enter, so poll char waits there like read char.
 
 ---
 
@@ -289,11 +298,40 @@ More system calls will be added for **display/screen capabilities** (e.g. drawin
            │         ↑         │
            │       stack       │ ← grows down
 memSize    └───────────────────┘ ← sp starts here
+           │  (nothing: traps) │
+0xF0000000 ┌───────────────────┐
+           │ devices (screen)  │ ← memory-mapped I/O, see Devices
+           └───────────────────┘
 ```
 
 - **Null page:** `0x0000`–`0x0FFF`. Loads, stores, **and instruction fetches** here trap, which catches null-pointer bugs and bad jumps.
 - **Program:** loaded at `0x1000`.
 - **Stack:** `sp` starts at `memSize` (16-byte aligned) and grows down.
+
+### Devices
+
+Devices are **memory-mapped**: a device owns a range of addresses, and ordinary loads and stores to that range talk to the device instead of RAM. No special instructions are needed. Device addresses start at `0xF0000000`, which RAM can never reach (memory size is at most 2 GiB).
+
+- Alignment works the same as RAM: an N-byte access must be N-aligned or it traps.
+- Any access that doesn't fall entirely inside RAM or one device traps with *memory out of bounds*.
+- Instructions can't be fetched from a device (that also traps with *memory out of bounds*).
+- Multi-byte accesses are little-endian, like RAM. For example, `st64` writes 8 pixels at once.
+
+#### Screen (`0xF0000000`)
+
+A framebuffer: one byte per pixel, rows top to bottom, each row left to right. The default size is **128×128**. The host can choose another size, so programs should read the size registers instead of assuming 128.
+
+| Address | Size | Access | Contents |
+| --- | --- | --- | --- |
+| `0xF0000000` | 4 bytes | read-only | width in pixels |
+| `0xF0000004` | 4 bytes | read-only | height in pixels |
+| `0xF0000008`–`0xF0000FFF` | | read-only | reserved, reads as 0 |
+| `0xF0001000` | width × height bytes | read/write | the pixels |
+
+- **Pixel (x, y)** is at `0xF0001000 + y × width + x`.
+- Writes to the read-only area are ignored.
+- **Colors are RGB332:** each byte is `rrrgggbb` (3 bits red, 3 bits green, 2 bits blue), so the byte is the color and there is no palette to set up. Examples: `0x00` black, `0xFF` white, `0xE0` red, `0x1C` green, `0x03` blue, `0xFC` yellow.
+- The screen starts all black (zero).
 
 ### Startup state
 
@@ -348,7 +386,6 @@ Later: `push`/`pop` (two instructions each).
 
 ## 11. Open Questions
 
-- Display/graphics system calls (future)
 - Structured executable format (header, entry point, sections) for a later version
 
 ---
@@ -360,3 +397,4 @@ Later: `push`/`pop` (two instructions each).
 - **v0.1 draft** (2026-11-09): `r15` = `sp` decided. Register roles moved to [calling-convention.md](calling-convention.md).
 - **v0.1 draft** (2026-11-09): decided branch offsets relative to the branch's own address, required data alignment, memory layout (null page, program at `0x1000`, stack at the top, 1 MiB default), `MinValue / -1` wraps, sys 4 = print string, and unknown sys traps. Noted future display system calls. Little-endian confirmed.
 - **v0.1 draft** (2026-11-09): decided startup state, the null page also blocking instruction fetch, the flat binary file format, and that nonzero unused fields trap.
+- **v0.1 draft** (2026-12-01): decided the screen and input design: memory-mapped devices at `0xF0000000`, a 128×128 RGB332 framebuffer with width/height registers (size chosen by the host), `sys 16` frame, `sys 17` poll char, and `sys 3` waiting for input by leaving `pc` on the `sys`.

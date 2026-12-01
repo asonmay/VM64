@@ -1,10 +1,13 @@
 namespace Stack64.VM;
 
 // SUMMARY:
-// Why Machine.Run stopped.
+// Why Machine.Run stopped. Yielded and WaitingForInput are pauses: calling Run again
+// continues the program.
 public enum StopReason
 {
     Halted,
     Trapped,
-    StepLimit
+    StepLimit,
+    Yielded,
+    WaitingForInput
 }

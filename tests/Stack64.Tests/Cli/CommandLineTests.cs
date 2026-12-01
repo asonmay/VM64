@@ -158,6 +158,37 @@ public class CommandLineTests : IDisposable
     }
 
     // SUMMARY:
+    // Checks a program that calls frame in a loop runs to the end, since the CLI has no screen.
+    [Fact]
+    public void Run_FrameSyscall_KeepsRunning()
+    {
+        string source =
+            "      li   r10, 3\n" +
+            "loop: mov  r1, r10\n" +
+            "      sys  2\n" +
+            "      sys  16\n" +
+            "      subi r10, r10, 1\n" +
+            "      bnez r10, loop\n" +
+            "      halt\n";
+
+        int exitCode = Run("run", WriteFile("frames.s", source));
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("321", Io.Output);
+    }
+
+    // SUMMARY:
+    // Checks the step limit counts every step across frames, not per frame.
+    [Fact]
+    public void Run_FrameLoop_StillHitsStepLimit()
+    {
+        int exitCode = Run("run", WriteFile("frames.s", "loop: sys 16\n      jmp loop\n"), "--max-steps", "1000");
+
+        Assert.Equal(ExitCodes.StepLimit, exitCode);
+        Assert.Contains("step limit (1000 steps)", Errors.ToString());
+    }
+
+    // SUMMARY:
     // Checks --trace writes one line per instruction to errors, not to the program's output.
     [Fact]
     public void Run_TraceGoesToErrors()

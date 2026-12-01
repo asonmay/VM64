@@ -9,5 +9,7 @@ public enum Syscall
     PrintChar = 1,
     PrintInt = 2,
     ReadChar = 3,
-    PrintString = 4
+    PrintString = 4,
+    Frame = 16,
+    PollChar = 17
 }

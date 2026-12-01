@@ -64,7 +64,7 @@ public static class RunCommand
             machine.BeforeStep += (pc, word) => errors.WriteLine($"0x{pc:X4}  {word:X8}  {Disassembler.Disassemble(word, pc)}");
         }
 
-        RunResult result = machine.Run(maxSteps);
+        RunResult result = RunToEnd(machine, maxSteps);
         switch (result.Reason)
         {
             case StopReason.Halted:
@@ -76,6 +76,23 @@ public static class RunCommand
                 errors.WriteLine($"stopped: hit the step limit ({maxSteps} steps). Use --max-steps to allow more.");
                 return ExitCodes.StepLimit;
         }
+    }
+
+    // SUMMARY:
+    // Runs the machine until it halts, traps, or uses up maxSteps in total. The terminal has
+    // no screen, so a frame syscall just keeps going. Console input blocks, so the machine
+    // never stops to wait for input here.
+    private static RunResult RunToEnd(Machine machine, long maxSteps)
+    {
+        long stepsLeft = maxSteps;
+        RunResult result;
+        do
+        {
+            result = machine.Run(stepsLeft);
+            stepsLeft -= result.Steps;
+        }
+        while (result.Reason == StopReason.Yielded && stepsLeft > 0);
+        return result;
     }
 
     // SUMMARY:

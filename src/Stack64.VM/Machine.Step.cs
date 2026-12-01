@@ -13,6 +13,7 @@ public partial class Machine
     // nextPc while Pc still points at the running instruction.
     // BeforeStep fires after the fetch and before the instruction runs.
     // A trap is rethrown with its Pc set, and Pc stays on the instruction that trapped.
+    // Clears IsWaitingForInput and HasYielded first, so they describe only this step.
     // Throws InvalidOperationException if the machine has already halted.
     public void Step()
     {
@@ -20,6 +21,8 @@ public partial class Machine
         {
             throw new InvalidOperationException("Machine is halted, cannot step.");
         }
+        IsWaitingForInput = false;
+        HasYielded = false;
 
         ulong nextPc = Pc + MachineConstants.InstructionSize;
         try
@@ -66,8 +69,10 @@ public partial class Machine
     }
 
     // SUMMARY:
-    // Runs until the program halts, traps, or reaches maxSteps, and returns what happened
-    // instead of throwing. Only traps are caught, so VM bugs still throw.
+    // Runs until the program halts, traps, yields with a frame syscall, waits for input, or
+    // reaches maxSteps, and returns what happened instead of throwing. Only traps are
+    // caught, so VM bugs still throw. A read char that has to wait didn't finish, so it
+    // isn't counted in Steps; it runs again on the next Run.
     public RunResult Run(long maxSteps)
     {
         long steps = 0;
@@ -76,7 +81,15 @@ public partial class Machine
             while(!IsHalted && steps < maxSteps)
             {
                 Step();
+                if(IsWaitingForInput)
+                {
+                    return new RunResult(StopReason.WaitingForInput, steps, ExitCode, null);
+                }
                 steps++;
+                if(HasYielded)
+                {
+                    return new RunResult(StopReason.Yielded, steps, ExitCode, null);
+                }
             }
         }
         catch(VmTrapException e)

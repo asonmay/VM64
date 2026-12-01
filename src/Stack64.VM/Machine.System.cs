@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 
 using Stack64.Core.Isa;
+using Stack64.VM.IO;
 using Stack64.VM.Traps;
 
 namespace Stack64.VM;
@@ -28,6 +29,8 @@ public partial class Machine
 
     // SUMMARY:
     // Runs the service that imm selects, using IO for input and output.
+    // Read char with no input yet leaves Pc on the sys and sets IsWaitingForInput, so it
+    // runs again later. Frame sets HasYielded. Poll char never waits: no input gives -1.
     // Traps with UnknownSyscall if the service number isn't assigned.
     private void ExecuteSyscall(DecodedInstruction instruction, ref ulong nextPc)
     {
@@ -45,7 +48,27 @@ public partial class Machine
                 IO.Write(((long)GetRegister(1)).ToString(CultureInfo.InvariantCulture));
                 break;
             case Syscall.ReadChar:
-                SetRegister(1, (ulong)(long)IO.ReadChar());
+                int c = IO.ReadChar();
+                if(c == ISystemIO.NoInputYet)
+                {
+                    IsWaitingForInput = true;
+                    nextPc = Pc;
+                }
+                else
+                {
+                    SetRegister(1, (ulong)(long)c);
+                }
+                break;
+            case Syscall.PollChar:
+                int polled = IO.ReadChar();
+                if(polled < 0)
+                {
+                    polled = ISystemIO.EndOfInput;
+                }
+                SetRegister(1, (ulong)(long)polled);
+                break;
+            case Syscall.Frame:
+                HasYielded = true;
                 break;
             case Syscall.PrintString:
                 IO.Write(ReadString(GetRegister(1), GetRegister(2)));

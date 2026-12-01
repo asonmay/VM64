@@ -1,5 +1,6 @@
 using Stack64.Core.Isa;
 using Stack64.VM;
+using Stack64.VM.Devices;
 using Stack64.VM.Traps;
 
 namespace Stack64.Tests.VM;
@@ -290,5 +291,67 @@ public class MemoryTests
         Assert.Throws<ArgumentException>(() => memory.Load(eightBytes, TestSize - 4));
         Assert.Throws<ArgumentException>(() => memory.Load(eightBytes, ulong.MaxValue));
         Assert.Throws<ArgumentException>(() => memory.Load(largerThanMemory, 0x1000));
+    }
+
+    // SUMMARY:
+    // Checks that a device can't overlap RAM or another device, or be empty.
+    [Theory]
+    [InlineData(0x1000UL, 0x10UL)]
+    [InlineData(TestSize - 8UL, 0x10UL)]
+    [InlineData(0xF0000FF8UL, 0x10UL)]
+    [InlineData(0xF0000000UL, 0x2000UL)]
+    [InlineData(0xF0000800UL, 0x10UL)]
+    [InlineData(0xF0002000UL, 0UL)]
+    [InlineData(0xFFFFFFFFFFFFFFF8UL, 0x10UL)]
+    public void AddDevice_BadRange_Throws(ulong baseAddress, ulong size)
+    {
+        Memory memory = new Memory(TestSize);
+        memory.AddDevice(new FakeDevice(0xF0000000, 0x1000));
+
+        Assert.Throws<ArgumentException>(() => memory.AddDevice(new FakeDevice(baseAddress, size)));
+    }
+
+    // SUMMARY:
+    // Checks that devices right next to each other and to RAM's end are fine.
+    [Fact]
+    public void AddDevice_TouchingRanges_Works()
+    {
+        Memory memory = new Memory(TestSize);
+
+        memory.AddDevice(new FakeDevice(TestSize, 0x1000));
+        memory.AddDevice(new FakeDevice(TestSize + 0x1000UL, 0x1000));
+        memory.WriteUInt8(TestSize, 5);
+
+        Assert.Equal(5, memory.ReadUInt8(TestSize));
+    }
+
+    // SUMMARY:
+    // A device that just stores bytes, for placing devices at any address.
+    private class FakeDevice : IMemoryDevice
+    {
+        private readonly byte[] Bytes;
+
+        public ulong BaseAddress { get; }
+        public ulong Size => (ulong)Bytes.Length;
+
+        public FakeDevice(ulong baseAddress, ulong size)
+        {
+            BaseAddress = baseAddress;
+            Bytes = new byte[size];
+        }
+
+        // SUMMARY:
+        // Returns the stored byte.
+        public byte Read(ulong offset)
+        {
+            return Bytes[offset];
+        }
+
+        // SUMMARY:
+        // Stores the byte.
+        public void Write(ulong offset, byte value)
+        {
+            Bytes[offset] = value;
+        }
     }
 }

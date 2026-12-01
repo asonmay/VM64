@@ -184,7 +184,7 @@ public class MachineSyscallTests
     // Checks that an unassigned service number traps.
     [Theory]
     [InlineData(5L)]
-    [InlineData(16L)]
+    [InlineData(18L)]
     [InlineData(99L)]
     [InlineData(0xFFFFL)]
     public void Sys_UnknownService_Traps(long service)
