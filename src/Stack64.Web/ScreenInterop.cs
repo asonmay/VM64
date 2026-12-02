@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 namespace Stack64.Web;
 
 // SUMMARY:
-// The C# side of wwwroot/js/screen.js. [JSImport] passes the pixel span to JavaScript as a
+// The C# side of wwwroot/js/screen.js (screen, keys, and scrolling the machine code view). [JSImport] passes the pixel span to JavaScript as a
 // view of .NET memory, so a frame isn't copied into a string or JSON on the way.
 [SupportedOSPlatform("browser")]
 public static partial class ScreenInterop
@@ -38,4 +38,9 @@ public static partial class ScreenInterop
     // Returns the keys held now or tapped since the last call.
     [JSImport("takeKeys", ModuleName)]
     public static partial string TakeKeys();
+
+    // SUMMARY:
+    // Scrolls a container so the row with this id is visible.
+    [JSImport("scrollRowIntoView", ModuleName)]
+    public static partial void ScrollRowIntoView(string containerId, string rowId);
 }

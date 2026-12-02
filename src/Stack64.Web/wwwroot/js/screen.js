@@ -1,5 +1,5 @@
 // SUMMARY:
-// Browser side of the screen and keyboard, called from C# through [JSImport] (see
+// Browser side of the screen, keyboard, and debugger views, called from C# through [JSImport] (see
 // ScreenInterop.cs). draw copies the machine's RGBA pixels onto a canvas, and the key
 // functions report which keys are held on the focused canvas.
 
@@ -61,4 +61,21 @@ export function takeKeys() {
     const keys = new Set([...heldKeys, ...tappedKeys]);
     tappedKeys.clear();
     return [...keys].join("");
+}
+
+// SUMMARY:
+// Scrolls the container so the row with this id is visible, centering it only when it
+// was out of view. The container must be position: relative so offsetTop is measured
+// from it.
+export function scrollRowIntoView(containerId, rowId) {
+    const container = document.getElementById(containerId);
+    const row = document.getElementById(rowId);
+    if (!container || !row) {
+        return;
+    }
+    const top = row.offsetTop;
+    const bottom = top + row.offsetHeight;
+    if (top < container.scrollTop || bottom > container.scrollTop + container.clientHeight) {
+        container.scrollTop = top - container.clientHeight / 2;
+    }
 }

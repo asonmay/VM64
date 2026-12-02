@@ -1,5 +1,6 @@
 ﻿@page "/"
 @using System.Text
+@using Stack64.Assembler
 @using Stack64.VM
 
 <PageTitle>Stack64</PageTitle>
@@ -18,35 +19,75 @@
         </label>
     </header>
 
-    <div class="panes">
-        <section class="editor-pane">
-            <textarea class="source" @bind="Source" @bind:event="oninput" spellcheck="false" wrap="off"></textarea>
+    <div class="controls">
+        <button @onclick="RunAsync" disabled="@IsRunning">@(IsPaused ? "Continue" : "Run")</button>
+        <button @onclick="Pause" disabled="@(!IsRunning)">Pause</button>
+        <button @onclick="StepOnce" disabled="@IsRunning">Step</button>
+        <button @onclick="Stop" disabled="@(Session == null || Session.HasEnded)">Stop</button>
+        <span class="status">@Status</span>
+    </div>
 
-            <div class="controls">
-                <button @onclick="RunAsync" disabled="@IsRunning">Run</button>
-                <button @onclick="Stop" disabled="@(!IsRunning)">Stop</button>
-                <span class="status">@Status</span>
-            </div>
-
-            @if (Errors.Count > 0)
+    @if (Errors.Count > 0)
+    {
+        <ul class="errors">
+            @foreach (string error in Errors)
             {
-                <ul class="errors">
-                    @foreach (string error in Errors)
-                    {
-                        <li>@error</li>
-                    }
-                </ul>
+                <li>@error</li>
             }
+        </ul>
+    }
+
+    <div class="panes">
+        <section class="pane editor-pane">
+            <h2>Source</h2>
+            <textarea class="source" @bind="Source" @bind:event="oninput" spellcheck="false" wrap="off"></textarea>
         </section>
 
-        <section class="machine-pane">
+        <section class="pane debug-pane">
+            <h2>Machine code <span class="pane-hint">click an address to toggle a breakpoint</span></h2>
+            <div id="@ListingId" class="listing">
+                @if (Listing.Count == 0)
+                {
+                    <p class="empty">Run or Step to assemble the program.</p>
+                }
+                @foreach (ListingRow row in Listing)
+                {
+                    @if (row.Labels != "")
+                    {
+                        <div class="listing-label">@row.Labels:</div>
+                    }
+                    <div id="@RowId(row.Address)" class="listing-row @RowClass(row)">
+                        <span class="address" @onclick="() => ToggleBreakpoint(row.Address)">@($"0x{row.Address:X4}")</span>
+                        <span class="hex">@row.Hex</span>
+                        <span class="text">@row.Text</span>
+                    </div>
+                }
+            </div>
+
+            <h2>Registers</h2>
+            <div class="registers">
+                @for (int r = 0; r <= RegisterCount; r++)
+                {
+                    ulong value = RegisterValue(r);
+                    <div class="register @(IsChanged(r, value) ? "changed" : "")">
+                        <span class="register-name">@(r == RegisterCount ? "pc" : Disassembler.RegisterName(r))</span>
+                        <span class="register-hex">@($"0x{value:X16}")</span>
+                        <span class="register-dec">@((long)value)</span>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="pane machine-pane">
+            <h2>Screen</h2>
             <canvas id="@CanvasId" class="screen" tabindex="0" width="128" height="128"></canvas>
             <p class="hint">While the screen is focused (it is after Run), keys go straight to the program with no Enter. Click it if you clicked away.</p>
 
+            <h2>Output</h2>
             <pre class="output">@Output</pre>
 
             <form class="input-line" @onsubmit="SendInput">
-                <input @bind="InputLine" placeholder="Line input for sys 3 programs (sent on Enter)" disabled="@(!IsRunning)" />
+                <input @bind="InputLine" placeholder="Line input for sys 3 programs (sent on Enter)" disabled="@(Session == null || Session.HasEnded)" />
             </form>
         </section>
     </div>
@@ -54,19 +95,28 @@
 
 @code {
     private const int FrameMilliseconds = 16;
+    private const int RegisterCount = 16;
     private const string CanvasId = "screen";
+    private const string ListingId = "listing";
 
     private string Source = "";
     private string ExampleName = "hello";
     private string InputLine = "";
     private string Status = "Ready";
     private bool IsRunning;
+    private bool ScrollToPc;
     private bool IsScreenReady;
     private ProgramSession? Session;
+    private List<ListingRow> Listing = new();
+    private ulong? TrapPc;
     private byte[] Rgba = [];
+    private readonly ulong[] PreviousRegisters = new ulong[RegisterCount + 1];
+    private readonly HashSet<ulong> Breakpoints = new();
     private readonly List<string> ExampleNames = ExamplePrograms.Names();
     private readonly StringBuilder Output = new();
     private readonly List<string> Errors = new();
+
+    private bool IsPaused => Session != null && !Session.HasEnded && !IsRunning;
 
     // SUMMARY:
     // Loads hello.s into the editor when the page opens.
@@ -77,42 +127,73 @@
 
     // SUMMARY:
     // After the first render, loads screen.js and starts listening for keys on the canvas.
+    // After later renders, scrolls the machine code view to pc if a step asked for it.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && OperatingSystem.IsBrowser())
+        if (!OperatingSystem.IsBrowser())
+        {
+            return;
+        }
+        if (firstRender)
         {
             await ScreenInterop.LoadAsync();
             ScreenInterop.WatchKeys(CanvasId);
             IsScreenReady = true;
         }
+        if (ScrollToPc && IsScreenReady && Session != null)
+        {
+            ScrollToPc = false;
+            ScreenInterop.ScrollRowIntoView(ListingId, RowId(Session.Machine.Pc));
+        }
     }
 
     // SUMMARY:
-    // Replaces the editor's source with the chosen example.
+    // Replaces the editor's source with the chosen example and ends any session.
     private void LoadExample(ChangeEventArgs e)
     {
         ExampleName = e.Value?.ToString() ?? ExampleName;
         Source = ExamplePrograms.Read(ExampleName);
+        Stop();
+        Session = null;
+        Listing = new List<ListingRow>();
+        Breakpoints.Clear();
         Errors.Clear();
+        Status = "Ready";
     }
 
     // SUMMARY:
-    // Assembles the editor's source and runs it one slice per frame until it halts, traps,
-    // or Stop is pressed. Each frame sends the keys held on the screen, runs a slice (which
-    // ends early at a frame syscall or when waiting for input), then shows the new output
-    // and draws the screen.
-    private async Task RunAsync()
+    // Assembles the editor's source into a new session, paused at the first instruction.
+    // Returns false if it didn't assemble.
+    private bool StartSession()
     {
+        IsRunning = false;
         Errors.Clear();
         Output.Clear();
+        TrapPc = null;
         Session = ProgramSession.Start(Source, Errors);
         if (Session == null)
         {
             Status = "Assembly failed";
+            return false;
+        }
+        Listing = Session.Listing;
+        SnapshotRegisters();
+        DrawScreen(Session);
+        return true;
+    }
+
+    // SUMMARY:
+    // Starts the program (or continues it when paused) and runs one slice per frame until
+    // it halts, traps, hits a breakpoint, or Pause or Stop is pressed. Each frame sends the
+    // held keys, runs a slice, then shows the new output and draws the screen.
+    private async Task RunAsync()
+    {
+        if (!IsPaused && !StartSession())
+        {
             return;
         }
 
-        ProgramSession session = Session;
+        ProgramSession session = Session!;
         IsRunning = true;
         if (IsScreenReady && OperatingSystem.IsBrowser())
         {
@@ -124,27 +205,164 @@
             {
                 session.SendKeys(ScreenInterop.TakeKeys());
             }
-            RunResult result = session.RunSlice();
+            SnapshotRegisters();
+            RunResult result = session.RunSlice(Breakpoints, out bool hitBreakpoint);
             Output.Append(session.TakeOutput());
             DrawScreen(session);
-            if (result.Reason == StopReason.Halted || result.Reason == StopReason.Trapped)
+            if (session.HasEnded)
             {
                 IsRunning = false;
-                Status = session.DescribeEnd(result);
+                ShowEnd(session, result);
+                break;
+            }
+            if (hitBreakpoint)
+            {
+                IsRunning = false;
+                Status = $"Breakpoint at 0x{session.Machine.Pc:X}";
+                ScrollToPc = true;
                 break;
             }
 
-            if (result.Reason == StopReason.WaitingForInput)
-            {
-                Status = "Waiting for input";
-            }
-            else
-            {
-                Status = "Running";
-            }
+            Status = result.Reason == StopReason.WaitingForInput ? "Waiting for input" : "Running";
             StateHasChanged();
             await Task.Delay(FrameMilliseconds);
         }
+    }
+
+    // SUMMARY:
+    // Pauses the running program, keeping its state so Step and Continue pick up from here.
+    private void Pause()
+    {
+        IsRunning = false;
+        if (Session != null)
+        {
+            Status = $"Paused at 0x{Session.Machine.Pc:X}";
+            ScrollToPc = true;
+        }
+    }
+
+    // SUMMARY:
+    // Runs one instruction. With no session (or a finished one) it assembles a new session
+    // and stops at the first instruction without running it, so step one shows pc = 0x1000.
+    private void StepOnce()
+    {
+        if (Session == null || Session.HasEnded)
+        {
+            if (StartSession())
+            {
+                Status = $"Paused at 0x{Session!.Machine.Pc:X}";
+                ScrollToPc = true;
+            }
+            return;
+        }
+
+        SnapshotRegisters();
+        RunResult result = Session.Step();
+        Output.Append(Session.TakeOutput());
+        DrawScreen(Session);
+        ScrollToPc = true;
+        if (Session.HasEnded)
+        {
+            ShowEnd(Session, result);
+        }
+        else if (result.Reason == StopReason.WaitingForInput)
+        {
+            Status = $"Waiting for input at 0x{Session.Machine.Pc:X} (type a line below, then Step)";
+        }
+        else
+        {
+            Status = $"Paused at 0x{Session.Machine.Pc:X}";
+        }
+    }
+
+    // SUMMARY:
+    // Ends the session. The listing stays on screen.
+    private void Stop()
+    {
+        if (Session != null && !Session.HasEnded)
+        {
+            Session = null;
+            Status = "Stopped";
+        }
+        IsRunning = false;
+    }
+
+    // SUMMARY:
+    // Shows how the program ended, and marks the trapping instruction if it trapped.
+    private void ShowEnd(ProgramSession session, RunResult result)
+    {
+        Status = session.DescribeEnd(result);
+        if (result.Reason == StopReason.Trapped)
+        {
+            TrapPc = result.Trap!.Pc ?? session.Machine.Pc;
+        }
+        ScrollToPc = true;
+    }
+
+    // SUMMARY:
+    // Adds or removes a breakpoint at this address.
+    private void ToggleBreakpoint(ulong address)
+    {
+        if (!Breakpoints.Remove(address))
+        {
+            Breakpoints.Add(address);
+        }
+    }
+
+    // SUMMARY:
+    // Returns the CSS classes for a listing row: the current instruction, a trap, and
+    // a breakpoint. Pc is only marked while paused or finished, since it moves too fast
+    // to follow while running.
+    private string RowClass(ListingRow row)
+    {
+        string classes = Breakpoints.Contains(row.Address) ? "breakpoint" : "";
+        if (Session != null && !IsRunning)
+        {
+            if (TrapPc == row.Address)
+            {
+                classes += " trap";
+            }
+            else if (Session.Machine.Pc == row.Address && !Session.Machine.IsHalted)
+            {
+                classes += " current";
+            }
+        }
+        return classes;
+    }
+
+    // SUMMARY:
+    // Returns the element id for the listing row at this address.
+    private static string RowId(ulong address)
+    {
+        return $"row-{address:X}";
+    }
+
+    // SUMMARY:
+    // Returns register r, where r = 16 means pc. All zeros with no session.
+    private ulong RegisterValue(int r)
+    {
+        if (Session == null)
+        {
+            return 0;
+        }
+        return r == RegisterCount ? Session.Machine.Pc : Session.Machine.GetRegister(r);
+    }
+
+    // SUMMARY:
+    // Remembers every register and pc, so the view can mark what the next step changes.
+    private void SnapshotRegisters()
+    {
+        for (int r = 0; r <= RegisterCount; r++)
+        {
+            PreviousRegisters[r] = RegisterValue(r);
+        }
+    }
+
+    // SUMMARY:
+    // Returns whether register r changed since the last snapshot. Only shown while paused.
+    private bool IsChanged(int r, ulong value)
+    {
+        return !IsRunning && Session != null && PreviousRegisters[r] != value;
     }
 
     // SUMMARY:
@@ -165,18 +383,10 @@
     }
 
     // SUMMARY:
-    // Stops the running program.
-    private void Stop()
-    {
-        IsRunning = false;
-        Status = "Stopped";
-    }
-
-    // SUMMARY:
     // Sends the typed line to the program and shows it in the output, like a terminal echo.
     private void SendInput()
     {
-        if (Session == null || !IsRunning)
+        if (Session == null || Session.HasEnded)
         {
             return;
         }
