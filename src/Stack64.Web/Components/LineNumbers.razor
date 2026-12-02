@@ -1,0 +1,38 @@
+<div id="@Id" class="gutter">
+    @for (int line = 1; line <= LineCount; line++)
+    {
+        <div class="gutter-line @(ErrorLines.Contains(line) ? "error" : "")">@line</div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    [Parameter]
+    public int LineCount { get; set; }
+
+    [Parameter]
+    public HashSet<int> ErrorLines { get; set; } = new();
+
+    private string RenderedKey = "";
+    private bool HasChanged = true;
+
+    // SUMMARY:
+    // Works out whether the line count or error lines changed. The page re-renders every
+    // frame while a program runs, and redrawing hundreds of line numbers each time made it
+    // slow, so this only redraws when something it shows is different.
+    protected override void OnParametersSet()
+    {
+        string key = $"{LineCount}|{string.Join(",", ErrorLines)}";
+        HasChanged = key != RenderedKey;
+        RenderedKey = key;
+    }
+
+    // SUMMARY:
+    // Redraws only when OnParametersSet found a change.
+    protected override bool ShouldRender()
+    {
+        return HasChanged;
+    }
+}

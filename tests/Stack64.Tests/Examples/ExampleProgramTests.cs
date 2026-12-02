@@ -12,7 +12,7 @@ public class ExampleProgramTests
     // SUMMARY:
     // Finds the repo's examples folder by walking up from the test's build folder until it
     // finds Stack64.slnx.
-    private static string ExamplesFolder()
+    public static string ExamplesFolder()
     {
         DirectoryInfo? folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder != null && !File.Exists(Path.Combine(folder.FullName, "Stack64.slnx")))

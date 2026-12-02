@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 namespace Stack64.Web;
 
 // SUMMARY:
-// The C# side of wwwroot/js/screen.js (screen, keys, and scrolling the machine code view). [JSImport] passes the pixel span to JavaScript as a
+// The C# side of wwwroot/js/screen.js (screen, keys, editor, and file helpers). [JSImport] passes the pixel span to JavaScript as a
 // view of .NET memory, so a frame isn't copied into a string or JSON on the way.
 [SupportedOSPlatform("browser")]
 public static partial class ScreenInterop
@@ -43,4 +43,19 @@ public static partial class ScreenInterop
     // Scrolls a container so the row with this id is visible.
     [JSImport("scrollRowIntoView", ModuleName)]
     public static partial void ScrollRowIntoView(string containerId, string rowId);
+
+    // SUMMARY:
+    // Keeps the line-number gutter scrolled with the editor.
+    [JSImport("syncScroll", ModuleName)]
+    public static partial void SyncScroll(string sourceId, string gutterId);
+
+    // SUMMARY:
+    // Saves text as a file in the browser's downloads.
+    [JSImport("downloadText", ModuleName)]
+    public static partial void DownloadText(string fileName, string text);
+
+    // SUMMARY:
+    // Scrolls the element with this id to the bottom.
+    [JSImport("scrollToBottom", ModuleName)]
+    public static partial void ScrollToBottom(string elementId);
 }

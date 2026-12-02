@@ -11,37 +11,44 @@ namespace Stack64.Web;
 // One run of a program in the browser: assembles the source, owns the machine and its
 // queued IO, and runs it a slice at a time so the page never freezes. It also holds what
 // the debugger needs: the machine code listing, breakpoints, and single steps.
-// - StepsPerSlice: how many instructions run per frame at most.
 // - Listing: the program as rows of address, hex, disassembly, and labels.
+// - Binary: the assembled program's bytes, as loaded at 0x1000.
+// - ProgramSize: the program's size in bytes.
+// - LastPc, LastWord: the most recent instruction the machine started, for the inspector.
 public class ProgramSession
 {
-    public const long StepsPerSlice = 200_000;
-
     private readonly QueuedSystemIO Io;
 
     public Machine Machine { get; }
     public List<ListingRow> Listing { get; }
+    public byte[] Binary { get; }
+    public int ProgramSize => Binary.Length;
+    public ulong? LastPc { get; private set; }
+    public uint LastWord { get; private set; }
     public long TotalSteps { get; private set; }
     public bool HasEnded { get; private set; }
 
-    private ProgramSession(Machine machine, QueuedSystemIO io, List<ListingRow> listing)
+    private ProgramSession(Machine machine, QueuedSystemIO io, List<ListingRow> listing, byte[] binary)
     {
         Machine = machine;
         Io = io;
         Listing = listing;
+        Binary = binary;
+        Machine.BeforeStep += (pc, word) =>
+        {
+            LastPc = pc;
+            LastWord = word;
+        };
     }
 
     // SUMMARY:
     // Assembles and loads the source. Returns null and fills errors if it doesn't assemble.
-    public static ProgramSession? Start(string source, List<string> errors)
+    public static ProgramSession? Start(string source, List<Diagnostic> errors)
     {
         AssemblyResult result = ProgramAssembler.Assemble(source);
         if (result.Diagnostics.Count > 0)
         {
-            foreach (Diagnostic diagnostic in result.Diagnostics)
-            {
-                errors.Add(diagnostic.ToString());
-            }
+            errors.AddRange(result.Diagnostics);
             return null;
         }
 
@@ -53,10 +60,10 @@ public class ProgramSession
         }
         catch (ArgumentException e)
         {
-            errors.Add($"error: {e.Message}");
+            errors.Add(new Diagnostic(e.Message, 1, 1));
             return null;
         }
-        return new ProgramSession(machine, io, BuildListing(result.Binary, result.Symbols));
+        return new ProgramSession(machine, io, BuildListing(result.Binary, result.Symbols), result.Binary);
     }
 
     // SUMMARY:
@@ -118,16 +125,16 @@ public class ProgramSession
     }
 
     // SUMMARY:
-    // Runs up to StepsPerSlice instructions and returns why it stopped. With breakpoints
+    // Runs up to maxSteps instructions and returns why it stopped. With breakpoints
     // (addresses) it runs one instruction at a time and sets hitBreakpoint when Pc reaches
     // one, before running it. The first instruction isn't checked, so continuing from a
     // breakpoint works.
-    public RunResult RunSlice(HashSet<ulong> breakpoints, out bool hitBreakpoint)
+    public RunResult RunSlice(long maxSteps, HashSet<ulong> breakpoints, out bool hitBreakpoint)
     {
         hitBreakpoint = false;
         if (breakpoints.Count == 0)
         {
-            return Record(Machine.Run(StepsPerSlice));
+            return Record(Machine.Run(maxSteps));
         }
 
         long steps = 0;
@@ -140,7 +147,7 @@ public class ProgramSession
             }
             RunResult result = Record(Machine.Run(1));
             steps += result.Steps;
-            if (result.Reason != StopReason.StepLimit || steps >= StepsPerSlice)
+            if (result.Reason != StopReason.StepLimit || steps >= maxSteps)
             {
                 return new RunResult(result.Reason, steps, result.ExitCode, result.Trap);
             }

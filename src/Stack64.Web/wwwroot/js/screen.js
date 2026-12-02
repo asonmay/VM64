@@ -79,3 +79,37 @@ export function scrollRowIntoView(containerId, rowId) {
         container.scrollTop = top - container.clientHeight / 2;
     }
 }
+
+// SUMMARY:
+// Keeps the line-number gutter scrolled with the editor. Safe to call more than once.
+export function syncScroll(sourceId, gutterId) {
+    const source = document.getElementById(sourceId);
+    const gutter = document.getElementById(gutterId);
+    if (!source || !gutter || source.dataset.syncing) {
+        return;
+    }
+    source.dataset.syncing = "true";
+    source.addEventListener("scroll", () => {
+        gutter.scrollTop = source.scrollTop;
+    });
+}
+
+// SUMMARY:
+// Saves text as a file in the browser's downloads.
+export function downloadText(fileName, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+}
+
+// SUMMARY:
+// Scrolls the element with this id to the bottom, like a terminal following its output.
+export function scrollToBottom(elementId) {
+    const element = document.getElementById(elementId);
+    if (element) {
+        element.scrollTop = element.scrollHeight;
+    }
+}

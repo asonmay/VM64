@@ -1,8 +1,9 @@
-// Pong: you against the computer. First to 5 points wins.
+// Pong: you against a computer that never misses. First to 5 points wins, so the
+// best you can do is keep the rally going (or try to beat it anyway).
 //
 // Run it in the web UI: pick pong, press Run, click the screen, and hold W (up) and
 // S (down) to move the left paddle. It also runs in the terminal with no screen and no
-// keys, where the computer plays a paddle that never moves and the score is printed.
+// keys, where your paddle never moves and the score is printed.
 //
 // Shows: drawing to the memory-mapped screen, a game loop with one sys 16 per frame,
 // reading keys with sys 17 (poll char) without waiting, collisions, and game state kept
@@ -15,7 +16,6 @@
 // The game state (8 bytes each, at r13):
 //   +0  ball x       +8  ball y       +16 ball dx      +24 ball dy
 //   +32 left y       +40 right y      +48 left score   +56 right score
-//   +64 frame count
 //
 // Sizes: paddles are 2x16 pixels, the ball is 2x2. The left paddle is at x = 4 and the
 // right paddle at x = width - 6.
@@ -96,31 +96,20 @@ read_keys_done:
     ret
 
 // move_computer()
-// The right paddle follows the ball, but only every other frame, so a fast ball can get
-// past it.
+// The right paddle is a perfect player: every frame it centers itself on the ball (kept
+// on the screen), so it never misses. The ball moves at most 1 pixel up or down per
+// frame, and the paddle is 16 tall, so lining up each frame is always enough.
 move_computer:
-    ld64  r1, [r13+64]
-    addi  r1, r1, 1
-    st64  r1, [r13+64]
-    andi  r1, r1, 1
-    bnez  r1, computer_done
-    ld64  r2, [r13+40]          // r2 = right paddle y
-    ld64  r3, [r13+8]           // r3 = ball y
-    addi  r4, r2, 7             // r4 = the y that lines the ball up with the paddle's middle
-    blt   r4, r3, computer_down
-    bgt   r4, r3, computer_up
-    ret
-computer_down:
-    subi  r5, r12, 16
-    bge   r2, r5, computer_done
-    addi  r2, r2, 1
-    st64  r2, [r13+40]
-    ret
-computer_up:
-    beqz  r2, computer_done
-    subi  r2, r2, 1
-    st64  r2, [r13+40]
-computer_done:
+    ld64  r1, [r13+8]           // r1 = ball y
+    subi  r1, r1, 7             // the paddle y that puts the ball at its middle
+    bge   r1, r0, computer_top_ok
+    li    r1, 0
+computer_top_ok:
+    subi  r2, r12, 16
+    ble   r1, r2, computer_bottom_ok
+    mov   r1, r2
+computer_bottom_ok:
+    st64  r1, [r13+40]
     ret
 
 // move_ball() -> r1 = 1 if someone scored, else 0
@@ -383,4 +372,4 @@ computer_wins_text:
 
     .align 8
 state:
-    .zero 72
+    .zero 64

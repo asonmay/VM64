@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Stack64.Core;
 
 namespace Stack64.VM.Devices;
@@ -13,6 +14,8 @@ public class Screen : IMemoryDevice
     public const ulong WidthOffset = 0x0;
     public const ulong HeightOffset = 0x4;
     public const ulong PixelsOffset = 0x1000;
+
+    private static readonly uint[] RgbaTable = BuildRgbaTable();
 
     private readonly byte[] PixelBytes;
 
@@ -83,20 +86,33 @@ public class Screen : IMemoryDevice
 
     // SUMMARY:
     // Fills rgba with 4 bytes (red, green, blue, 255) per pixel, the layout a browser canvas
-    // uses. Throws ArgumentException if rgba isn't exactly 4 bytes per pixel.
+    // uses. Each pixel is one lookup in a table of all 256 colors, written as one 4-byte
+    // value, since this runs every frame. Throws ArgumentException if rgba isn't exactly
+    // 4 bytes per pixel.
     public void CopyRgbaTo(Span<byte> rgba)
     {
         if (rgba.Length != PixelBytes.Length * 4)
         {
             throw new ArgumentException("The RGBA buffer must be 4 bytes per pixel.");
         }
+        Span<uint> words = MemoryMarshal.Cast<byte, uint>(rgba);
         for (int i = 0; i < PixelBytes.Length; i++)
         {
-            (byte red, byte green, byte blue) = ToRgb(PixelBytes[i]);
-            rgba[i * 4] = red;
-            rgba[i * 4 + 1] = green;
-            rgba[i * 4 + 2] = blue;
-            rgba[i * 4 + 3] = 255;
+            words[i] = RgbaTable[PixelBytes[i]];
         }
+    }
+
+    // SUMMARY:
+    // Builds the RGBA value of every RGB332 color, packed so that writing it as a
+    // little-endian uint puts red, green, blue, 255 in memory in that order.
+    private static uint[] BuildRgbaTable()
+    {
+        uint[] table = new uint[256];
+        for (int color = 0; color < 256; color++)
+        {
+            (byte red, byte green, byte blue) = ToRgb((byte)color);
+            table[color] = red | ((uint)green << 8) | ((uint)blue << 16) | (255u << 24);
+        }
+        return table;
     }
 }

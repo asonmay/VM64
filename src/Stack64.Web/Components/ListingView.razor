@@ -1,0 +1,91 @@
+<div id="@Id" class="@CssClass">
+    @if (Rows.Count == 0)
+    {
+        <p class="empty">Assemble, Run, or Step to see the machine code.</p>
+    }
+    @foreach (ListingRow row in Rows)
+    {
+        @if (row.Labels != "")
+        {
+            <div class="listing-label">@row.Labels:</div>
+        }
+        <div id="@RowId(row.Address)" class="listing-row @RowClass(row)">
+            <span class="address" title="Toggle breakpoint" @onclick="() => OnToggleBreakpoint.InvokeAsync(row.Address)">@($"{row.Address:X4}")</span>
+            <span class="hex">@row.Hex</span>
+            <span class="text">@row.Text</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    [Parameter]
+    public string CssClass { get; set; } = "";
+
+    [Parameter]
+    public List<ListingRow> Rows { get; set; } = new();
+
+    [Parameter]
+    public ulong? CurrentPc { get; set; }
+
+    [Parameter]
+    public ulong? TrapPc { get; set; }
+
+    [Parameter]
+    public HashSet<ulong> Breakpoints { get; set; } = new();
+
+    [Parameter]
+    public int BreakpointsVersion { get; set; }
+
+    [Parameter]
+    public EventCallback<ulong> OnToggleBreakpoint { get; set; }
+
+    private List<ListingRow>? RenderedRows;
+    private string RenderedKey = "";
+    private bool HasChanged = true;
+
+    // SUMMARY:
+    // Returns the element id for the row at this address, so the page can scroll to it.
+    public static string RowId(ulong address)
+    {
+        return $"row-{address:X}";
+    }
+
+    // SUMMARY:
+    // Works out whether anything shown changed: a new program, the highlighted pc, the
+    // trap, the breakpoints, or the tab being shown or hidden. The page re-renders every
+    // frame while a program runs, and redrawing hundreds of rows (each with a click
+    // handler) every frame was what made it slow.
+    protected override void OnParametersSet()
+    {
+        string key = $"{CurrentPc}|{TrapPc}|{BreakpointsVersion}|{CssClass}";
+        HasChanged = !ReferenceEquals(Rows, RenderedRows) || key != RenderedKey;
+        RenderedRows = Rows;
+        RenderedKey = key;
+    }
+
+    // SUMMARY:
+    // Redraws only when OnParametersSet found a change.
+    protected override bool ShouldRender()
+    {
+        return HasChanged;
+    }
+
+    // SUMMARY:
+    // Returns the CSS classes for a row: breakpoint, trap, and the current instruction.
+    private string RowClass(ListingRow row)
+    {
+        string classes = Breakpoints.Contains(row.Address) ? "breakpoint" : "";
+        if (TrapPc == row.Address)
+        {
+            classes += " trap";
+        }
+        else if (CurrentPc == row.Address)
+        {
+            classes += " current";
+        }
+        return classes;
+    }
+}
