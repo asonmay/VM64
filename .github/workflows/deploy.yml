@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - run: dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
       - run: dotnet workload install wasm-tools
       - run: dotnet publish src/VM64.Web -c Release -o out -p:RunAOTCompilation=true
       - run: sed -i 's|<base href="/" />|<base href="/VM64/" />|' out/wwwroot/index.html
