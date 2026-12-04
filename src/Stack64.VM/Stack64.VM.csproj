@@ -1,7 +1,0 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\Stack64.Core\Stack64.Core.csproj" />
-  </ItemGroup>
-
-</Project>

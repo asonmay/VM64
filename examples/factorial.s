@@ -1,7 +1,7 @@
 // Prints n! for n = 0 to 12, using a recursive function.
 //
 // Run it with:
-//   dotnet run --project src/Stack64.Cli -- run examples/factorial.s
+//   dotnet run --project src/VM64.Cli -- run examples/factorial.s
 //
 // Shows: recursion, the stack, and the calling convention (docs/calling-convention.md):
 //   - the argument and the return value are in r1

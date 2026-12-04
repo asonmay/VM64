@@ -1,0 +1,7 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VM64.Core\VM64.Core.csproj" />
+  </ItemGroup>
+
+</Project>

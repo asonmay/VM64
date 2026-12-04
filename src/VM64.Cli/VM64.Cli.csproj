@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VM64.Runtime\VM64.Runtime.csproj" />
+    <ProjectReference Include="..\VM64.Assembler\VM64.Assembler.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vm64</AssemblyName>
+  </PropertyGroup>
+
+</Project>

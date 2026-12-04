@@ -1,0 +1,223 @@
+﻿@page "/"
+@using VM64.Assembler
+
+<PageTitle>VM64 · @FileName</PageTitle>
+
+<div class="app">
+    <header class="titlebar">
+        <span class="brand">VM64</span>
+        <span class="titlebar-divider"></span>
+        <span class="project-name">@FileName</span>
+    </header>
+
+    <div class="toolbar">
+        <button class="icon-button" title="New program" @onclick="NewProgram"><Icon Name="file-plus" /></button>
+        <label class="icon-button" title="Open a .s file">
+            <Icon Name="folder-open" />
+            <InputFile class="hidden-input" accept=".s,.asm,.txt" OnChange="OpenFileAsync" />
+        </label>
+        <button class="icon-button" title="Download the source" @onclick="DownloadSource"><Icon Name="download" /></button>
+        <span class="toolbar-separator"></span>
+
+        <select class="toolbar-select example-select" title="Load an example program" value="@ExampleName" @onchange="LoadExample">
+            <option value="" disabled>Examples…</option>
+            @foreach (string name in ExampleNames)
+            {
+                <option value="@name">@(name + ".s")</option>
+            }
+        </select>
+        <span class="toolbar-separator"></span>
+
+        <button class="text-button" title="Assemble and stop at the first instruction" @onclick="AssembleOnly" disabled="@IsRunning">Assemble</button>
+        <span class="toolbar-separator"></span>
+        <button class="run-button @(IsRunning ? "is-running" : "")" @onclick="ToggleRunAsync">
+            @if (IsRunning)
+            {
+                <Icon Name="pause" /><span>Pause</span>
+            }
+            else
+            {
+                <Icon Name="play" /><span>@(IsPaused ? "Continue" : "Run")</span>
+            }
+        </button>
+        <button class="icon-button" title="Step one instruction" @onclick="StepOnce" disabled="@IsRunning"><Icon Name="step" /></button>
+        <button class="icon-button" title="Reset" @onclick="Reset" disabled="@(Session == null)"><Icon Name="reset" /></button>
+        <span class="toolbar-separator"></span>
+
+        <span class="toolbar-label">Speed</span>
+        <select class="toolbar-select speed-select" @bind="SpeedIndex">
+            @for (int i = 0; i < Speeds.Length; i++)
+            {
+                <option value="@i">@Speeds[i].Label</option>
+            }
+        </select>
+    </div>
+
+    <div class="workspace">
+        <section class="editor-panel">
+            <nav class="tabs">
+                <button class="tab @(LeftTab == "source" ? "active" : "")" @onclick="@(() => LeftTab = "source")">@FileName</button>
+                <button class="tab @(LeftTab == "hex" ? "active" : "") @(Binary.Length == 0 ? "muted" : "")" @onclick="@(() => LeftTab = "hex")">Machine Code</button>
+                <button class="tab @(LeftTab == "disassembly" ? "active" : "") @(Listing.Count == 0 ? "muted" : "")" @onclick="@(() => LeftTab = "disassembly")">Disassembly</button>
+            </nav>
+
+            <div class="editor @(LeftTab == "source" ? "" : "hidden")">
+                <LineNumbers Id="@GutterId" LineCount="@LineCount" ErrorLines="@ErrorLines" />
+                <textarea id="@SourceId" class="source" @bind="Source" @bind:event="oninput" spellcheck="false" wrap="off"></textarea>
+            </div>
+
+            <HexView Id="@HexId" CssClass="@(LeftTab == "hex" ? "hex-view" : "hex-view hidden")" Binary="@Binary" CurrentPc="@ShownPc" />
+            <ListingView Id="@ListingId" CssClass="@(LeftTab == "disassembly" ? "listing" : "listing hidden")" Rows="@Listing"
+                         CurrentPc="@ShownPc" TrapPc="@TrapPc" Breakpoints="@Breakpoints" BreakpointsVersion="@BreakpointsVersion"
+                         OnToggleBreakpoint="ToggleBreakpoint" />
+        </section>
+
+        <section class="stage">
+            <canvas id="@CanvasId" class="screen" tabindex="0" width="128" height="128"></canvas>
+        </section>
+
+        <aside class="inspector">
+            <div class="inspector-header">
+                <span class="pill">VM64 Inspector</span>
+            </div>
+            <nav class="subtabs">
+                @foreach (string tab in InspectorTabs)
+                {
+                    <button class="subtab @(InspectorTab == tab ? "active" : "")" @onclick="() => InspectorTab = tab">@tab</button>
+                }
+            </nav>
+
+            <div class="inspector-body">
+                @if (InspectorTab == "CPU")
+                {
+                    <h3>Execution</h3>
+                    <dl class="fields">
+                        <dt>PC</dt><dd>@FormatAddress(RegisterValue(RegisterCount))</dd>
+                        <dt>SP</dt><dd>@FormatAddress(RegisterValue(15))</dd>
+                        <dt>LR</dt><dd>@FormatAddress(RegisterValue(14))</dd>
+                        <dt>Steps</dt><dd>@(Session?.TotalSteps.ToString("N0") ?? "0")</dd>
+                        <dt>State</dt><dd>@StateName</dd>
+                        @if (Session != null && Session.Machine.IsHalted)
+                        {
+                            <dt>Exit code</dt><dd>@Session.Machine.ExitCode</dd>
+                        }
+                    </dl>
+
+                    <h3>Instructions</h3>
+                    <dl class="fields">
+                        <dt>Next</dt><dd class="instruction">@NextInstruction()</dd>
+                        <dt>Last executed</dt><dd class="instruction">@LastInstruction()</dd>
+                    </dl>
+
+                    <h3>Program</h3>
+                    <dl class="fields">
+                        <dt>Size</dt><dd>@(Session == null ? "None" : $"{Session.ProgramSize:N0} bytes")</dd>
+                        <dt>Loaded at</dt><dd>0x1000</dd>
+                        <dt>Breakpoints</dt><dd>@Breakpoints.Count</dd>
+                    </dl>
+                }
+                else if (InspectorTab == "Registers")
+                {
+                    <div class="registers">
+                        @for (int r = 0; r <= RegisterCount; r++)
+                        {
+                            ulong value = RegisterValue(r);
+                            <div class="register @(IsChanged(r, value) ? "changed" : "")">
+                                <span class="register-name">@(r == RegisterCount ? "pc" : Disassembler.RegisterName(r))</span>
+                                <span class="register-hex">@($"{value:X16}")</span>
+                                <span class="register-dec">@((long)value)</span>
+                            </div>
+                        }
+                    </div>
+                    <p class="note">Yellow = changed by the last step.</p>
+                }
+                else if (InspectorTab == "Memory")
+                {
+                    <div class="memory-controls">
+                        <input class="address-input" value="@MemoryAddressText" @onchange="SetMemoryAddress" spellcheck="false" />
+                        <button class="chip" @onclick="() => JumpMemory(0x1000)">Program</button>
+                        <button class="chip" @onclick="() => JumpMemory(RegisterValue(15))">Stack</button>
+                        <button class="chip" @onclick="() => JumpMemory(0xF0001000)">Screen</button>
+                    </div>
+                    <div class="memory">
+                        @for (int row = 0; row < MemoryRows; row++)
+                        {
+                            ulong rowAddress = MemoryAddress + (ulong)(row * MemoryBytesPerRow);
+                            <div class="memory-row">
+                                <span class="address">@($"{rowAddress:X8}")</span>
+                                <span class="bytes">@MemoryBytes(rowAddress)</span>
+                                <span class="ascii">@MemoryAscii(rowAddress)</span>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <h3>Screen</h3>
+                    <dl class="fields">
+                        <dt>Size</dt><dd>@ScreenWidth × @ScreenHeight</dd>
+                        <dt>Registers</dt><dd>0xF0000000</dd>
+                        <dt>Pixels</dt><dd>0xF0001000</dd>
+                        <dt>Format</dt><dd>RGB332 (rrrgggbb)</dd>
+                    </dl>
+
+                    <h3>System calls</h3>
+                    <dl class="fields syscalls">
+                        <dt>sys 0</dt><dd>exit (r1 = code)</dd>
+                        <dt>sys 1</dt><dd>print char (r1)</dd>
+                        <dt>sys 2</dt><dd>print int (r1)</dd>
+                        <dt>sys 3</dt><dd>read char → r1, waits</dd>
+                        <dt>sys 4</dt><dd>print string (r1, r2)</dd>
+                        <dt>sys 16</dt><dd>frame: show the screen</dd>
+                        <dt>sys 17</dt><dd>poll char → r1, or -1</dd>
+                    </dl>
+                }
+            </div>
+        </aside>
+    </div>
+
+    <section class="bottom-panel @(IsBottomCollapsed ? "collapsed" : "")">
+        <nav class="tabs bottom-tabs">
+            <button class="tab @(BottomTab == "output" ? "active" : "")" @onclick="@(() => OpenBottomTab("output"))">Output</button>
+            <button class="tab @(BottomTab == "console" ? "active" : "")" @onclick="@(() => OpenBottomTab("console"))">Console <span class="count">@ConsoleEntries.Count</span></button>
+            <span class="spacer"></span>
+            <button class="icon-button" title="Clear" @onclick="ClearBottomTab"><Icon Name="trash" /></button>
+            <button class="icon-button" title="@(IsBottomCollapsed ? "Expand" : "Collapse")" @onclick="() => IsBottomCollapsed = !IsBottomCollapsed">
+                <Icon Name="@(IsBottomCollapsed ? "chevron-up" : "chevron-down")" />
+            </button>
+        </nav>
+
+        @if (!IsBottomCollapsed)
+        {
+            @if (BottomTab == "output")
+            {
+                <div class="output-panel">
+                    <pre id="@OutputId" class="output">@Output</pre>
+                    <form class="input-line" @onsubmit="SendInput">
+                        <span class="prompt">›</span>
+                        <input @bind="InputLine" placeholder="Type a line for sys 3 and press Enter" disabled="@(Session == null || Session.HasEnded)" />
+                    </form>
+                </div>
+            }
+            else
+            {
+                <div class="console">
+                    @foreach (ConsoleEntry entry in ConsoleEntries)
+                    {
+                        <div class="console-line @entry.Kind">
+                            <span class="time">@entry.Time</span>
+                            <span class="message">@entry.Text</span>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </section>
+
+    <footer class="statusbar">
+        <span class="status-dot @StateClass"></span>
+        <span>@Status</span>
+        <span class="spacer"></span>
+        <span class="status-meta">1 MiB RAM · @ScreenWidth×@ScreenHeight screen · @Speeds[SpeedIndex].Label</span>
+    </footer>
+</div>

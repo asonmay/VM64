@@ -2,7 +2,7 @@
 // tells you "too high" or "too low" until you guess it.
 //
 // Run it with:
-//   dotnet run --project src/Stack64.Cli -- run examples/guess.s
+//   dotnet run --project src/VM64.Cli -- run examples/guess.s
 //
 // Shows: reading text input, a buffer in memory, turning typed digits into a number,
 // functions that follow the calling convention, and 64-bit math.

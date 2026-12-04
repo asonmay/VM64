@@ -1,4 +1,4 @@
-# Stack64 ISA Specification
+# VM64 ISA Specification
 
 **Version:** 0.1 (draft)
 **Status:** In design. Sections are marked **Decided**, **Proposed** (suggested but not yet confirmed), or **Open** (not yet decided).
@@ -7,7 +7,7 @@
 
 ## 1. Overview
 
-Stack64 is a 64-bit, register-based virtual machine with a load/store architecture and fixed-width 32-bit instructions.
+VM64 is a 64-bit, register-based virtual machine with a load/store architecture and fixed-width 32-bit instructions.
 
 | Property | Value | Status |
 | --- | --- | --- |

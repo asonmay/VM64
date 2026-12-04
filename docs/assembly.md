@@ -1,9 +1,9 @@
-# Stack64 Assembly Syntax
+# VM64 Assembly Syntax
 
 **Version:** 0.1 (draft)
 **Applies to:** ISA v0.1 (see [isa.md](isa.md))
 
-This document defines what Stack64 assembly text looks like. The assembler accepts it, and the disassembler produces it. Disassembler output is always valid assembler input, so a program can be round-tripped: assemble → disassemble → assemble gives the same bytes.
+This document defines what VM64 assembly text looks like. The assembler accepts it, and the disassembler produces it. Disassembler output is always valid assembler input, so a program can be round-tripped: assemble → disassemble → assemble gives the same bytes.
 
 ---
 
@@ -139,7 +139,7 @@ Strings are written in double quotes and are only used by `.ascii` and `.asciz`.
 
 ## 8. Instructions and Operand Shapes
 
-An instruction is a mnemonic followed by operands separated by commas. Each mnemonic has one **operand shape** (`OperandShape` in `Stack64.Core`), which fixes the number and kind of operands.
+An instruction is a mnemonic followed by operands separated by commas. Each mnemonic has one **operand shape** (`OperandShape` in `VM64.Core`), which fixes the number and kind of operands.
 
 ### Operand kinds
 

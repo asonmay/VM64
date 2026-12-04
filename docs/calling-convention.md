@@ -1,4 +1,4 @@
-# Stack64 Calling Convention
+# VM64 Calling Convention
 
 **Version:** 0.1 (draft)
 **Applies to:** ISA v0.1 (see [isa.md](isa.md))

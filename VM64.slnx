@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VM64.Assembler/VM64.Assembler.csproj" />
+    <Project Path="src/VM64.Cli/VM64.Cli.csproj" />
+    <Project Path="src/VM64.Core/VM64.Core.csproj" />
+    <Project Path="src/VM64.Runtime/VM64.Runtime.csproj" />
+    <Project Path="src/VM64.Web/VM64.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VM64.Tests/VM64.Tests.csproj" />
+  </Folder>
+</Solution>

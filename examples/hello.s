@@ -1,7 +1,7 @@
 // Prints "Hello, world!" and a newline, then stops.
 //
 // Run it with:
-//   dotnet run --project src/Stack64.Cli -- run examples/hello.s
+//   dotnet run --project src/VM64.Cli -- run examples/hello.s
 //
 // Shows: a string in data, loading its address with li, and sys 4 (print string).
 

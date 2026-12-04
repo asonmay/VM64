@@ -1,8 +1,8 @@
-# Stack64
+# VM64
 
-Stack64 is a 64-bit virtual machine with its own instruction set, assembler, disassembler, command-line tools, and a browser-based emulator, all built from scratch in C#. It's the first layer of a full computing stack I'm building: **my language → compiler → assembler → VM → OS**.
+VM64 is a 64-bit virtual machine with its own instruction set, assembler, disassembler, command-line tools, and a browser-based emulator, all built from scratch in C#. It's the first layer of a full computing stack I'm building: **my language → compiler → assembler → VM → OS**.
 
-![The Stack64 web emulator running pong, paused mid-game with the disassembly and registers showing](docs/images/web-ui.png)
+![The VM64 web emulator running pong, paused mid-game with the disassembly and registers showing](docs/images/web-ui.png)
 
 ## What's in it
 
@@ -10,9 +10,9 @@ Stack64 is a 64-bit virtual machine with its own instruction set, assembler, dis
 - **A VM** that runs it with a trapping null page, traps for bad instructions and memory errors, system calls, and a memory-mapped screen.
 - **An assembler** with labels, data directives, pseudo-instructions, and error messages with line and column numbers.
 - **A disassembler** whose output can be assembled again into exactly the same bytes (checked by round-trip tests).
-- **A CLI** (`stack64 asm | run | disasm`) with an instruction trace.
+- **A CLI** (`vm64 asm | run | disasm`) with an instruction trace.
 - **A web emulator** (Blazor WebAssembly, runs entirely in the browser): editor, machine code and disassembly views, step-by-step debugging with breakpoints, registers, memory viewer, a 128×128 screen, and keyboard input.
-- **Example programs**, including games written in Stack64 assembly: pong, snake, and a brick-breaker.
+- **Example programs**, including games written in VM64 assembly: pong, snake, and a brick-breaker.
 
 ## Hello, world
 
@@ -28,14 +28,14 @@ message:
 ```
 
 ```
-$ dotnet run --project src/Stack64.Cli -- run examples/hello.s
+$ dotnet run --project src/VM64.Cli -- run examples/hello.s
 Hello, world!
 ```
 
 What the assembler turned it into (`li` with a label becomes two instructions, `movz` + `movk`):
 
 ```
-$ dotnet run --project src/Stack64.Cli -- disasm examples/hello.s
+$ dotnet run --project src/VM64.Cli -- disasm examples/hello.s
 0x1000  2E101014  movz r1, 0x1014, 0
 0x1004  2F110000  movk r1, 0x0, 16
 0x1008  2020000E  addi r2, r0, 14
@@ -50,8 +50,8 @@ $ dotnet run --project src/Stack64.Cli -- disasm examples/hello.s
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```
-git clone https://github.com/asonmay/Stack64.git
-cd Stack64
+git clone https://github.com/asonmay/VM64.git
+cd VM64
 dotnet build
 dotnet test
 ```
@@ -59,7 +59,7 @@ dotnet test
 **Run the web emulator**, then open the URL it prints (http://localhost:5075):
 
 ```
-dotnet run --project src/Stack64.Web
+dotnet run --project src/VM64.Web
 ```
 
 Pick an example, press **Run**, and play. Games read the keyboard while the screen has focus.
@@ -67,25 +67,25 @@ Pick an example, press **Run**, and play. Games read the keyboard while the scre
 **Use the command line:**
 
 ```
-dotnet run --project src/Stack64.Cli -- run examples/factorial.s          # assemble and run
-dotnet run --project src/Stack64.Cli -- run examples/hello.s --trace      # print every instruction as it runs
-dotnet run --project src/Stack64.Cli -- asm examples/hello.s -o hello.bin # assemble to a flat binary
-dotnet run --project src/Stack64.Cli -- run hello.bin                     # run the binary
-dotnet run --project src/Stack64.Cli -- disasm hello.bin                  # disassemble it
+dotnet run --project src/VM64.Cli -- run examples/factorial.s          # assemble and run
+dotnet run --project src/VM64.Cli -- run examples/hello.s --trace      # print every instruction as it runs
+dotnet run --project src/VM64.Cli -- asm examples/hello.s -o hello.bin # assemble to a flat binary
+dotnet run --project src/VM64.Cli -- run hello.bin                     # run the binary
+dotnet run --project src/VM64.Cli -- disasm hello.bin                  # disassemble it
 ```
 
 ## How it's built
 
 ```
-                Stack64.Core
+                 VM64.Core
      (opcodes, encoder/decoder, constants)
            ▲                    ▲
-      Stack64.VM         Stack64.Assembler
+     VM64.Runtime         VM64.Assembler
   (CPU, memory, traps,    (lexer → parser → two passes,
    syscalls, screen)       directives, disassembler)
            ▲                    ▲
            ├────────────────────┤
-     Stack64.Cli           Stack64.Web
+       VM64.Cli              VM64.Web
   (asm / run / disasm)  (Blazor WebAssembly emulator)
 ```
 
@@ -97,7 +97,7 @@ dotnet run --project src/Stack64.Cli -- disasm hello.bin                  # disa
 
 ## Tools used
 
-**[Claude Code](https://claude.com/claude-code)** was the main tool I used to build Stack64. I used it for:
+**[Claude Code](https://claude.com/claude-code)** was the main tool I used to build VM64. I used it for:
 
 - **Making tests:** writing the xUnit tests
 - **UI:** building the Blazor WebAssembly UI
