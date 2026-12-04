@@ -2,6 +2,8 @@
 
 VM64 is a 64-bit virtual machine with its own instruction set, assembler, disassembler, command-line tools, and a browser-based emulator, all built from scratch in C#.
 
+**[Try it in your browser](https://asonmay.github.io/VM64/)**
+
 ![The VM64 web emulator running pong, paused mid-game with the disassembly and registers showing](docs/images/web-ui.png)
 
 ## What's in it
