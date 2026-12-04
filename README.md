@@ -94,3 +94,12 @@ dotnet run --project src/Stack64.Cli -- disasm hello.bin                  # disa
 - [`docs/isa.md`](docs/isa.md): the instruction set: registers, encoding, every instruction, traps, system calls, memory, and devices
 - [`docs/assembly.md`](docs/assembly.md): assembly syntax, directives, and pseudo-instructions
 - [`docs/calling-convention.md`](docs/calling-convention.md): how functions pass arguments and share registers
+
+## Tools used
+
+**[Claude Code](https://claude.com/claude-code)** was the main tool I used to build Stack64. I used it for:
+
+- **Making tests:** writing the xUnit tests
+- **UI:** building the Blazor WebAssembly UI
+- **Teaching concepts:** explaining ideas like instruction encoding and two-pass assembly before I built them
+- **Reviewing code:** checking my code for bugs, readability, and consistency with the ISA spec
