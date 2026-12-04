@@ -1,6 +1,6 @@
 # VM64
 
-VM64 is a 64-bit virtual machine with its own instruction set, assembler, disassembler, command-line tools, and a browser-based emulator, all built from scratch in C#. It's the first layer of a full computing stack I'm building: **my language → compiler → assembler → VM → OS**.
+VM64 is a 64-bit virtual machine with its own instruction set, assembler, disassembler, command-line tools, and a browser-based emulator, all built from scratch in C#.
 
 ![The VM64 web emulator running pong, paused mid-game with the disassembly and registers showing](docs/images/web-ui.png)
 
